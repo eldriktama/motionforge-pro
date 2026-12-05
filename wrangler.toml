@@ -1,0 +1,10 @@
+name = "motionforge-image"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+# Ganti dengan origin GitHub Pages milikmu, contoh: https://eldriktama.github.io
+ALLOWED_ORIGIN = "https://eldriktama.github.io"
