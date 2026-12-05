@@ -187,10 +187,13 @@
       </section>
 
       <section class="pane" data-pane="api">
-        <p class="hint">Gemini adalah sumber utama untuk naskah dan gambar. Mode AI tidak akan diam-diam beralih ke Wikipedia atau stok. Simpan API key hanya di perangkat ini; untuk aplikasi publik gunakan backend proxy.</p>
+        <p class="hint">Gemini dipakai untuk naskah dan prompt. Gambar AI dibuat melalui Cloudflare Workers AI · FLUX.1 Schnell. URL Worker disimpan di perangkat ini; token Cloudflare wajib disimpan sebagai Secret di Worker, bukan di halaman GitHub.</p>
         <label for="keyGemini">Gemini API key <span class="tag">paling disarankan</span></label>
         <input type="password" id="keyGemini" placeholder="AIza…" autocomplete="off" />
-        <p class="hint">Gemini teks dan Gemini Image diuji terpisah. Buat API key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>; akses model dan kuota mengikuti akun.</p>
+        <p class="hint">Gemini teks: buat API key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Kuota gambar Gemini tidak diperlukan karena gambar memakai FLUX.</p>
+        <label for="keyCloudflareWorker">Cloudflare Worker URL <span class="tag">generator gambar</span></label>
+        <input type="url" id="keyCloudflareWorker" placeholder="https://motionforge-image.username.workers.dev" autocomplete="url" />
+        <p class="hint">Tempel URL Worker yang sudah di-deploy. Jangan tempel API token Cloudflare di sini.</p>
         <label for="keyPexels">Pexels API key</label>
         <input type="password" id="keyPexels" autocomplete="off" />
         <label class="check spaced"><input type="checkbox" id="preferVideo" /> Utamakan klip video (Pexels)</label>
@@ -201,7 +204,7 @@
         <div class="inline" style="margin-top:12px">
           <button class="btn secondary small" id="btnSaveKeys" type="button">Simpan kunci</button>
           <button class="btn ghost small" id="btnTestGemini" type="button">Test Gemini Text</button>
-          <button class="btn ghost small" id="btnTestGeminiImage" type="button">Test Gemini Image</button>
+          <button class="btn ghost small" id="btnTestCloudflareImage" type="button">Test FLUX Image</button>
         </div>
         <p class="hint" id="keyStatus"></p>
       </section>

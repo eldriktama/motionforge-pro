@@ -54,7 +54,7 @@ Tekan **Spasi** untuk memutar atau menjeda.
 | Pixabay | Foto stok tambahan | https://pixabay.com/api/docs/ |
 | Freesound | Musik latar asli (menggantikan musik sintetis) | https://freesound.org/apiv2/apply |
 
-Mode produksi AI mewajibkan Gemini API key. Naskah dan gambar dibuat dengan Gemini; jika request gagal, error ditampilkan dan aplikasi tidak mengganti hasil dengan Wikipedia atau stok secara diam-diam. Mode klip video Pexels hanya digunakan bila opsi klip video dipilih secara eksplisit. API key disimpan di browser lokal; untuk aplikasi publik gunakan backend proxy agar key tidak terekspos.
+Mode produksi AI mewajibkan Gemini API key untuk naskah dan prompt, serta URL Cloudflare Worker untuk gambar. Jika layanan gambar gagal, error ditampilkan dan aplikasi tidak mengganti hasil dengan Wikipedia atau stok secara diam-diam. Mode klip video Pexels hanya digunakan bila opsi klip video dipilih secara eksplisit.
 
 ## Membuat skill sendiri
 
@@ -105,7 +105,7 @@ Skill adalah file JSON yang hanya berisi data, tanpa kode, jadi aman diambil dar
 
 - Mode AI memerlukan Gemini API key dan akses model yang sesuai. Tanpa key, generate AI akan dihentikan dengan pesan yang jelas.
 - Gambar yang memblokir akses lintas situs (CORS) otomatis dilewati.
-- Gambar Gemini dan musik Lyria disimpan di IndexedDB browser untuk pemulihan pada perangkat/browser yang sama. File proyek JSON yang dipindahkan ke perangkat lain belum menyertakan binary aset; aset perlu digenerate/diunggah ulang.
+- Gambar FLUX dan musik Lyria disimpan di IndexedDB browser untuk pemulihan pada perangkat/browser yang sama. File proyek JSON yang dipindahkan ke perangkat lain belum menyertakan binary aset; aset perlu digenerate/diunggah ulang.
 - Audio MP4 memakai AAC bila browser mendukung. Di sebagian browser (mis. Chromium di Linux), audio memakai Opus. File tetap bisa diputar di browser dan VLC.
 - Penyelarasan VO bekerja paling baik bila ada jeda singkat di antara kalimat saat membaca.
 
@@ -119,13 +119,46 @@ Skill adalah file JSON yang hanya berisi data, tanpa kode, jadi aman diambil dar
 - **Social Caption Studio**: naskah voice-over lengkap dengan Copy Full Script / TXT, serta caption YouTube Shorts, Instagram Reels, dan TikTok. Caption memakai Gemini jika API key aktif; tersedia fallback lokal jika API tidak tersedia.
 - **SFX Director**: preset Cinematic, Playful 2D, Digital, dan Minimal; intensitas SFX dapat diatur. Efek scene memakai layered impact, riser, whoosh, digital blip, bounce, pop, tick, dan ding.
 - **Lyria Music**: tombol generate musik instrumental melalui Gemini API Interactions API (`lyria-3.5`), preview lewat audio engine, dan download MP3. Ketersediaan model, kuota, dan biaya mengikuti akun Google AI Studio.
-- **Gemini diagnostics**: tombol Test Gemini Text dan Test Gemini Image menguji kedua kemampuan secara terpisah dan menampilkan error API.
-- **Gemini image generation**: memakai model Nano Banana (`gemini-3.1-flash-image`, `gemini-3-pro-image`, lalu `gemini-3.1-flash-lite-image`) dengan prompt ilustrasi 2D. Tiap proyek membuat character reference sheet yang digunakan sebagai referensi visual untuk shot-shot berikutnya.
+- **AI diagnostics**: tombol Test Gemini Text dan Test FLUX Image menguji layanan teks dan gambar secara terpisah.
+- **Image generation**: memakai Cloudflare Workers AI dengan FLUX.1 Schnell melalui Worker proxy. Model ini tidak menerima character-reference image; konsistensi visual dibantu oleh prompt per scene.
 - **Story density**: target scene sekitar satu scene setiap 2,8 detik (dibatasi 5–30 scene) agar video pendek memiliki lebih banyak perubahan visual.
 
 ### Batasan produksi yang harus dipahami
 
 - Karakter yang ditambahkan engine adalah rig vektor prosedural 2D (walk cycle, gerak tangan, ekspresi, blink), bukan hasil AI video/frame-by-frame. Karakter ini generik dan belum otomatis menjadi tokoh spesifik yang sama persis dengan karakter pada gambar latar.
-- Character reference membantu konsistensi gambar Gemini, tetapi model dapat tetap menghasilkan variasi visual antar-shot.
+- FLUX Schnell tidak menerima character-reference image; konsistensi visual antar-shot dibantu lewat prompt dan tidak dijamin.
 - Lyria 3.5 memerlukan akses model/kuota tersendiri; tidak otomatis gratis karena pengguna memiliki Gemini API key. Penggunaan langsung dari browser juga mengekspos API key, sehingga backend proxy diperlukan untuk deployment publik.
 - Aset tersimpan di IndexedDB browser yang sama; ekspor JSON lintas perangkat belum membundel binary image/audio.
+
+## Generator gambar gratis: Cloudflare Workers AI + FLUX.1 Schnell
+
+Pada konfigurasi ini **Gemini tetap membuat storyboard, narasi, caption, dan prompt**, sedangkan gambar scene dibuat oleh Cloudflare Workers AI menggunakan `@cf/black-forest-labs/flux-1-schnell`. Kuota gambar Gemini tidak dipakai.
+
+### 1. Deploy backend Worker
+
+1. Buat akun Cloudflare dan aktifkan Workers AI pada dashboard.
+2. Install Wrangler pada komputer, lalu login: `npx wrangler login`.
+3. Dari folder `cloudflare-worker`, deploy: `npx wrangler deploy`.
+4. Pastikan Worker memiliki AI binding bernama `AI` (sudah didefinisikan di `wrangler.toml`).
+5. Setelah deploy, salin URL Worker yang berakhiran `.workers.dev`.
+6. Buka tab **API** di MotionForge, tempel URL pada **Cloudflare Worker URL**, lalu klik **Test FLUX Image**.
+
+Contoh:
+
+```bash
+cd cloudflare-worker
+npx wrangler deploy
+```
+
+### 2. Batasi origin website
+
+Sebelum deploy untuk penggunaan publik, ubah `ALLOWED_ORIGIN` di `wrangler.toml` dari `*` menjadi origin GitHub Pages yang tepat. Contoh jika halaman berada di `https://eldriktama.github.io/motionforge-pro/`, origin-nya adalah `https://eldriktama.github.io` (tanpa nama repo dan tanpa slash akhir). Deploy ulang setelah mengubahnya.
+
+CORS membatasi pemanggilan dari browser, tetapi bukan sistem autentikasi dan tidak menghentikan pemanggilan langsung di luar browser. Untuk publik, aktifkan juga rate limiting/WAF pada Worker dan pantau penggunaan Neurons. Jangan pernah memasukkan Cloudflare API token ke HTML, JavaScript, atau repository.
+
+### 3. Batasan yang perlu diketahui
+
+- FLUX Schnell tidak menerima character-reference image seperti Gemini Image. Arah visual dan deskripsi karakter tetap disisipkan ke prompt, tetapi konsistensi wajah/karakter antar-scene tidak dijamin.
+- Prompt diberi arahan portrait/landscape/square sesuai proyek. Model FLUX.1 Schnell pada Workers AI saat ini menerima prompt dan jumlah langkah; ukuran/aspect ratio output tidak dapat dipaksa melalui parameter model ini, sehingga gambar dapat perlu di-crop oleh komposisi editor.
+- Kuota Workers AI mengikuti akun dan batas harian Cloudflare; saat kuota habis, request akan gagal sampai kuota reset atau limit berubah.
+- Gemini API key tetap diperlukan untuk fitur teks AI. URL Worker bukan API token.
