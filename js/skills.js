@@ -54,6 +54,8 @@ const SkillRegistry = {
       sfx: pick(raw.sfx, SKILL_SFX, "whoosh"),
       textCase: pick(raw.textCase, ["upper", "normal", "style"], "style"),
       energy: num(raw.energy, 0, 1, 0.5),
+      effectProfile: pick(raw.effectProfile, ["auto", "chaos", "chrome", "sticker", "glitch", "hyperpop", "manga", "dream", "meme", "liquid", "toy", "cinematic"], "auto"),
+      effectIntensity: num(raw.effectIntensity, 0, 1, 0.72),
       decor: pick(raw.decor, SKILL_DECOR, "theme"),
       captionStyle: pick(raw.captionStyle, SKILL_CAPTIONS, "theme")
     };

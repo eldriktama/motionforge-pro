@@ -440,6 +440,8 @@ const Engine = {
       bg: skill.background || theme.bg,
       font: skill.font || theme.font,
       upper, decor, cap,
+      fxProfile: skill.effectProfile && skill.effectProfile !== "auto" ? skill.effectProfile : (theme.fxProfile || "cinematic"),
+      effectIntensity: R.clamp(skill.effectIntensity ?? 0.72),
       light: R.isLight(theme.bg[0])
     };
   },
@@ -463,7 +465,9 @@ const Engine = {
     const look = this.look(P.theme, P.skill);
     const u = Math.min(w, h);
     const env = { t, w, h, u, look, skill: P.skill, P, energy: P.skill.energy ?? 0.5,
-      portrait: h > w * 1.15, landscape: w > h * 1.15 };
+      portrait: h > w * 1.15, landscape: w > h * 1.15,
+      // MotionForge 3.4: full 2D animation replaces still-image scene media.
+      full2D: P.animationMode !== "static" };
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
@@ -645,10 +649,257 @@ const Engine = {
       quote: this.sceneQuote, media: this.sceneMedia, cta: this.sceneCta
     }[type] || this.scenePoint;
     fn.call(this, c, env, S);
-    if (env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
+    if (!env.full2D && env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
+    // Lapisan efek khusus tema/skill: berbeda secara perilaku, bukan hanya warna.
+    this.drawThemeFX(c, env, S);
     c.restore();
   },
 
+
+  /* ---------------- Topic/theme-specific visual FX ----------------
+     FX profile mengubah bahasa gerak visual per tema. Semua animasi
+     deterministik terhadap waktu agar preview dan export tetap sama. */
+  drawThemeFX(c, env, S) {
+    const { w, h, u, look } = env;
+    const profile = look.fxProfile || "cinematic";
+    const intensity = R.clamp((look.effectIntensity ?? 0.72) * (0.55 + env.energy * 0.45));
+    const t = Math.max(0, S.lt);
+    const seed = S.seed || 1;
+    const entry = R.clamp(t / 0.48);
+    const kick = 1 - R.outCubic(entry);
+    const accent = look.accent || "#ffffff";
+    const accent2 = look.accent2 || "#ffffff";
+    const stroke = Math.max(1, u * 0.0025);
+    const rand = (n) => R.rand(seed + n * 17.31);
+
+    c.save();
+    c.globalCompositeOperation = "source-over";
+
+    if (profile === "glitch") {
+      // Scanline + digital tear + RGB displacement bars.
+      c.globalAlpha = 0.12 * intensity;
+      c.fillStyle = accent2;
+      const step = Math.max(8, u * 0.018);
+      for (let y = (Math.floor(t * 30) % step); y < h; y += step) c.fillRect(0, y, w, Math.max(1, u * 0.001));
+      const pulse = Math.sin(t * 31 + seed) > 0.72 ? 1 : 0.25;
+      for (let k = 0; k < 4; k++) {
+        const y = (rand(k + Math.floor(t * 7)) * h) | 0;
+        const x = Math.sin(t * 18 + k + seed) * w * 0.04;
+        c.globalAlpha = pulse * intensity * (0.08 + rand(k) * 0.12);
+        c.fillStyle = k % 2 ? "#ff2bd6" : "#00f5ff";
+        c.fillRect(x, y, w * (0.18 + rand(k + 9) * 0.72), Math.max(2, u * 0.006));
+      }
+      if (kick > 0.15) {
+        c.globalAlpha = kick * intensity * 0.13;
+        c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h);
+      }
+    } else if (profile === "manga") {
+      // Radial speed lines, halftone corner and impact burst.
+      const cx = w * (0.5 + Math.sin(seed) * 0.12), cy = h * (0.38 + Math.cos(seed) * 0.08);
+      c.strokeStyle = look.light ? "#111111" : "#ffffff";
+      c.lineWidth = stroke;
+      c.globalAlpha = intensity * 0.22;
+      for (let k = 0; k < 42; k++) {
+        const a = (k / 42) * Math.PI * 2;
+        const r1 = u * (0.23 + rand(k) * 0.13);
+        const r2 = r1 + u * (0.12 + rand(k + 70) * 0.18);
+        c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+      }
+      c.globalAlpha = kick * intensity * 0.28;
+      c.fillStyle = accent;
+      c.beginPath();
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, r = u * (k % 2 ? 0.11 : 0.22);
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        k ? c.lineTo(x, y) : c.moveTo(x, y);
+      }
+      c.closePath(); c.fill();
+      c.globalAlpha = 0.12 * intensity; c.fillStyle = look.light ? "#111" : "#fff";
+      for (let y = h * 0.05; y < h * 0.28; y += u * 0.018) for (let x = w * 0.72; x < w * 0.96; x += u * 0.018) {
+        c.beginPath(); c.arc(x, y, u * 0.0018, 0, Math.PI * 2); c.fill();
+      }
+    } else if (profile === "hyperpop") {
+      // Beat-like pulse rings and diagonal laser streaks.
+      const pulse = 0.5 + 0.5 * Math.sin(t * 9.5 + seed);
+      const cx = w * 0.5, cy = h * 0.48;
+      c.lineWidth = stroke * 1.7;
+      for (let k = 0; k < 5; k++) {
+        const r = u * (0.08 + k * 0.075 + pulse * 0.025);
+        c.globalAlpha = intensity * (0.2 - k * 0.025);
+        c.strokeStyle = k % 2 ? accent2 : accent;
+        c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+      }
+      c.globalAlpha = intensity * 0.16;
+      for (let k = 0; k < 7; k++) {
+        const x = ((t * u * (0.12 + k * 0.015) + rand(k) * w) % (w + u * 0.3)) - u * 0.15;
+        c.strokeStyle = k % 2 ? accent : accent2; c.lineWidth = stroke * (1 + (k % 3));
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x - h * 0.22, h); c.stroke();
+      }
+    } else if (profile === "sticker") {
+      // Sticker burst, outlined stars and playful mini labels.
+      const labels = ["WOW!", "POP!", "HEY!", "OMG!"];
+      for (let k = 0; k < 5; k++) {
+        const phase = (t * 0.72 + k * 0.23) % 1;
+        const p = R.outBack(R.clamp(phase / 0.34));
+        const x = w * (0.12 + rand(k) * 0.76);
+        const y = h * (0.12 + rand(k + 20) * 0.72) - Math.sin(phase * Math.PI) * u * 0.045;
+        const size = u * (0.018 + rand(k + 40) * 0.018) * p;
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t * 2 + k) * 0.16);
+        c.globalAlpha = intensity * (phase < 0.82 ? 0.72 : (1 - phase) * 3.8);
+        c.fillStyle = k % 2 ? accent : accent2;
+        c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(2, u * 0.004);
+        c.beginPath();
+        for (let j = 0; j < 10; j++) {
+          const a = -Math.PI / 2 + j * Math.PI / 5, r = size * (j % 2 ? 0.58 : 1.15);
+          j ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        c.closePath(); c.fill(); c.stroke();
+        if (k < 3) {
+          c.font = `900 ${Math.max(10, size * 0.62)}px sans-serif`;
+          c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = Math.max(2, size * 0.1);
+          c.strokeStyle = "#ffffff"; c.strokeText(labels[(k + Math.floor(t * 1.5)) % labels.length], 0, 0);
+          c.fillStyle = "#171717"; c.fillText(labels[(k + Math.floor(t * 1.5)) % labels.length], 0, 0);
+        }
+        c.restore();
+      }
+    } else if (profile === "dream") {
+      // Drifting bubbles, soft orbit rings and slow warped arcs.
+      for (let k = 0; k < 9; k++) {
+        const phase = t * (0.16 + rand(k) * 0.12) + rand(k + 3) * 8;
+        const x = w * rand(k + 10) + Math.sin(phase) * u * 0.035;
+        const y = (h * rand(k + 30) - t * u * (0.012 + rand(k + 50) * 0.018) + h) % h;
+        const r = u * (0.012 + rand(k + 60) * 0.035);
+        c.globalAlpha = intensity * 0.17;
+        c.fillStyle = k % 2 ? accent : accent2;
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = intensity * 0.28; c.strokeStyle = "#ffffff"; c.lineWidth = stroke;
+        c.beginPath(); c.arc(x - r * 0.25, y - r * 0.25, r * 0.68, Math.PI * 1.1, Math.PI * 1.8); c.stroke();
+      }
+      c.globalAlpha = intensity * 0.12; c.strokeStyle = accent2; c.lineWidth = u * 0.008;
+      c.beginPath(); c.ellipse(w * 0.5, h * 0.5, w * (0.25 + Math.sin(t * 0.4) * 0.025), h * 0.34, Math.sin(t * 0.2) * 0.08, 0, Math.PI * 2); c.stroke();
+    } else if (profile === "meme" || profile === "chaos") {
+      // Reaction punctuation and absurd orbiting marks, with controlled density.
+      const marks = profile === "chaos" ? ["?!", "💥", "???", "LOL"] : ["LOL", "BRUH", "?!", "HAH"];
+      for (let k = 0; k < 4; k++) {
+        const phase = (t * 0.9 + k * 0.29) % 1;
+        const pop = Math.sin(Math.PI * R.clamp(phase / 0.72));
+        const x = w * (0.1 + rand(k + 4) * 0.8) + Math.sin(t * 3 + k) * u * 0.018;
+        const y = h * (0.14 + rand(k + 8) * 0.7) - pop * u * 0.035;
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t * 2.3 + k) * 0.12);
+        c.globalAlpha = intensity * 0.65 * (phase < 0.85 ? 1 : (1 - phase) * 6.6);
+        c.font = `900 ${u * (0.025 + rand(k + 18) * 0.018)}px sans-serif`;
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.lineWidth = u * 0.006; c.strokeStyle = "#ffffff"; c.strokeText(marks[k], 0, 0);
+        c.fillStyle = k % 2 ? accent : accent2; c.fillText(marks[k], 0, 0);
+        c.restore();
+      }
+      if (profile === "chaos") {
+        c.globalAlpha = kick * intensity * 0.22; c.strokeStyle = accent; c.lineWidth = stroke * 2;
+        const cx = w * 0.5, cy = h * 0.44;
+        for (let k = 0; k < 16; k++) {
+          const a = k * Math.PI / 8 + t * 2, r = u * (0.16 + kick * 0.12);
+          c.beginPath(); c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          c.lineTo(cx + Math.cos(a) * (r + u * 0.055), cy + Math.sin(a) * (r + u * 0.055)); c.stroke();
+        }
+      }
+    } else if (profile === "chrome" || profile === "liquid") {
+      // Reflective sheen and flowing metallic ribbons.
+      const sweep = ((t * 0.22 + 0.1) % 1.4) - 0.2;
+      const x = sweep * (w + h) - h * 0.2;
+      const grad = c.createLinearGradient(x - u * 0.12, 0, x + u * 0.12, h);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(0.48, `rgba(255,255,255,${0.13 * intensity})`);
+      grad.addColorStop(0.52, `rgba(255,255,255,${0.24 * intensity})`);
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      c.globalAlpha = 1; c.fillStyle = grad; c.fillRect(0, 0, w, h);
+      c.globalAlpha = intensity * (profile === "liquid" ? 0.22 : 0.13);
+      c.strokeStyle = "#ffffff"; c.lineWidth = u * (profile === "liquid" ? 0.009 : 0.004);
+      for (let k = 0; k < (profile === "liquid" ? 5 : 3); k++) {
+        const yy = h * (0.18 + k * 0.16);
+        c.beginPath();
+        for (let x0 = 0; x0 <= w; x0 += u * 0.035) {
+          const yy2 = yy + Math.sin(x0 / u * 4 + t * 2.1 + k) * u * (profile === "liquid" ? 0.035 : 0.012);
+          x0 ? c.lineTo(x0, yy2) : c.moveTo(x0, yy2);
+        }
+        c.stroke();
+      }
+    } else if (profile === "toy") {
+      // Bouncy toy-like shapes with squash/stretch rhythm.
+      for (let k = 0; k < 5; k++) {
+        const phase = (t * (0.75 + rand(k) * 0.25) + k * 0.21) % 1;
+        const x = w * (0.12 + rand(k + 8) * 0.76);
+        const bounce = Math.abs(Math.sin(phase * Math.PI * 2));
+        const y = h * (0.2 + rand(k + 18) * 0.58) - bounce * u * 0.045;
+        const size = u * (0.018 + rand(k + 28) * 0.02);
+        c.globalAlpha = intensity * 0.48;
+        c.fillStyle = k % 2 ? accent : accent2;
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t * 2 + k) * 0.3);
+        c.beginPath();
+        if (k % 2) c.arc(0, 0, size, 0, Math.PI * 2);
+        else R.rr(c, -size, -size, size * 2, size * 2, size * 0.25);
+        c.fill(); c.restore();
+      }
+    } else if (profile === "cinematic") {
+      // Lens flare sweep for restrained documentary/cinematic looks.
+      const x = ((t * 0.16) % 1.4 - 0.2) * w;
+      const g = c.createRadialGradient(x, h * 0.28, 0, x, h * 0.28, u * 0.22);
+      g.addColorStop(0, `rgba(255,255,255,${0.12 * intensity})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }
+
+    // Topic-aware accents: visual metaphor mengikuti isi scene, sementara
+    // FX profile tetap menjaga identitas tema yang dipilih pengguna.
+    const topic = [S.sc.text, S.sc.headline, S.sc.kicker, S.sc.keywords, S.sc.imagePrompt, S.sc.animation]
+      .filter(Boolean).join(" ").toLowerCase();
+    let motif = "";
+    if (/(uang|duit|money|harga|bisnis|invest|ekonomi|profit|kaya|coin|crypto)/i.test(topic)) motif = "money";
+    else if (/(otak|psikolog|pikiran|mental|emosi|overthinking|memori|brain|mind|anxiety|stress)/i.test(topic)) motif = "mind";
+    else if (/(sejarah|kerajaan|perang|abad|kolonial|history|ancient|tokoh|presiden)/i.test(topic)) motif = "history";
+    else if (/(sains|fisika|kimia|atom|ruang angkasa|planet|science|quantum|eksperimen)/i.test(topic)) motif = "science";
+    else if (/(game|gaming|gamer|digital|teknologi|internet|aplikasi|coding|ai |artificial intelligence)/i.test(topic)) motif = "tech";
+    else if (/(olahraga|sepak bola|basket|lari|atlet|sport|football|match)/i.test(topic)) motif = "sport";
+    else if (/(cinta|hubungan|pacar|romantis|love|relationship|friendship|persahabatan)/i.test(topic)) motif = "heart";
+    if (motif) {
+      c.save();
+      c.globalAlpha = intensity * 0.42;
+      c.strokeStyle = accent2; c.fillStyle = accent; c.lineWidth = Math.max(2, u * 0.003);
+      const x = w * (0.13 + rand(91) * 0.74);
+      const y = h * (0.16 + rand(92) * 0.66);
+      const r = u * 0.035;
+      if (motif === "money") {
+        for (let k = 0; k < 3; k++) {
+          const yy = y + (k - 1) * r * 1.7 + Math.sin(t * 3 + k) * r * 0.3;
+          c.beginPath(); c.ellipse(x + (k - 1) * r * 1.2, yy, r * 0.8, r, t * 0.7, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = "#ffffff"; c.font = `900 ${r}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("$", x + (k - 1) * r * 1.2, yy);
+          c.fillStyle = accent;
+        }
+      } else if (motif === "mind") {
+        c.beginPath(); c.arc(x - r * 0.35, y, r * 0.72, 0, Math.PI * 2); c.arc(x + r * 0.35, y, r * 0.72, 0, Math.PI * 2); c.stroke();
+        c.font = `900 ${r * 1.5}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#ffffff"; c.fillText("?", x, y);
+        for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(x - r * 0.8 + k * r * 0.8, y + r * 1.15, r * (0.12 + k * 0.04), 0, Math.PI * 2); c.fill(); }
+      } else if (motif === "history") {
+        c.beginPath(); c.arc(x, y, r, Math.PI, Math.PI * 2); c.lineTo(x + r, y + r * 0.75); c.lineTo(x - r, y + r * 0.75); c.closePath(); c.stroke();
+        for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x - r * 0.7 + k * r * 0.45, y + r * 0.05); c.lineTo(x - r * 0.7 + k * r * 0.45, y + r * 0.7); c.stroke(); }
+      } else if (motif === "science") {
+        for (let k = 0; k < 3; k++) { c.beginPath(); c.ellipse(x, y, r * 1.3, r * 0.48, k * Math.PI / 3 + t * 0.35, 0, Math.PI * 2); c.stroke(); }
+        c.beginPath(); c.arc(x, y, r * 0.16, 0, Math.PI * 2); c.fill();
+      } else if (motif === "tech") {
+        c.strokeRect(x - r, y - r * 0.7, r * 2, r * 1.4);
+        for (let k = 0; k < 4; k++) { c.fillRect(x - r * 0.65 + k * r * 0.42, y - r * 0.3, r * 0.18, r * 0.6 * (0.4 + rand(k + 99))); }
+      } else if (motif === "sport") {
+        c.beginPath(); c.arc(x, y, r * 0.75, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.moveTo(x - r * 0.6, y - r * 0.3); c.lineTo(x + r * 0.6, y + r * 0.3); c.moveTo(x + r * 0.6, y - r * 0.3); c.lineTo(x - r * 0.6, y + r * 0.3); c.stroke();
+        for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(x - r * (1.2 + k * 0.35), y + r * (k - 2) * 0.18); c.lineTo(x - r * (2 + k * 0.35), y + r * (k - 2) * 0.18); c.stroke(); }
+      } else if (motif === "heart") {
+        c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 2, y - r * 0.1, x - r, y - r * 1.6, x, y - r * 0.65); c.bezierCurveTo(x + r, y - r * 1.6, x + r * 2, y - r * 0.1, x, y + r); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
+
+    c.restore();
+  },
 
   /* ---------------- Procedural 2D character rig ----------------
      A real time-based vector character: torso/head, articulated limbs,
@@ -733,6 +984,144 @@ const Engine = {
     }
     c.restore();
     this.drawDecor(c, env, lt, seed);
+    if (env.full2D && S) this.drawFull2DStory(c, env, S);
+  },
+
+  /* ---------------- Full 2D story animation ----------------
+     Vector-built characters and topic props are animated on every frame.
+     This deliberately replaces uploaded stills in Full mode; no Ken Burns
+     pan/zoom is used as a substitute for character animation. */
+  drawFull2DStory(c, env, S, box) {
+    const { w, h, u, look } = env;
+    const t = Math.max(0, S.lt);
+    const seed = S.seed || 1;
+    const topic = `${env.P.topic || ""} ${S.sc.headline || ""} ${S.sc.body || ""} ${S.sc.text || ""}`.toLowerCase();
+    const isMoney = /uang|duit|money|bisnis|ekonomi|harga|investasi|kaya|miskin|coin|cash/.test(topic);
+    const isMind = /psikologi|otak|pikiran|overthinking|mental|emosi|stres|stress|anxiety|fokus|memori/.test(topic);
+    const isHistory = /sejarah|history|kerajaan|perang|presiden|masa lalu|kolonial/.test(topic);
+    const isTech = /teknologi|technology|digital|internet|ai|artificial|robot|gadget|komputer/.test(topic);
+    const isLove = /cinta|hubungan|relationship|pasangan|teman|persahabatan|love|romantis/.test(topic);
+    const isSport = /olahraga|sport|sepak bola|basket|lari|fitness|gym|atlet/.test(topic);
+    const accent = look.accent || "#60a5fa", accent2 = look.accent2 || "#f472b6";
+    const clip = box || [0, 0, w, h];
+    c.save();
+    c.beginPath(); c.rect(...clip); c.clip();
+    const [bx, by, bw, bh] = clip;
+    const scale = Math.min(bw / w, bh / h);
+    const ox = bx + (bw - w * scale) / 2, oy = by + (bh - h * scale) / 2;
+    c.translate(ox, oy); c.scale(scale, scale);
+    // A moving illustrated environment: floor, parallax clouds and depth props.
+    const floorY = h * 0.84;
+    c.save(); c.globalAlpha = 0.22;
+    c.fillStyle = look.light ? "#263247" : "#050816";
+    c.beginPath(); c.ellipse(w * 0.5, floorY + u * 0.045, w * 0.62, u * 0.09, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+    for (let k = 0; k < 5; k++) {
+      const x = ((R.rand(seed + k * 13) * w + t * u * (0.012 + k * 0.002)) % (w + u * 0.25)) - u * 0.12;
+      const y = h * (0.12 + R.rand(seed + k * 29) * 0.42) + Math.sin(t * 0.8 + k) * u * 0.012;
+      c.globalAlpha = 0.10; c.fillStyle = k % 2 ? accent : accent2;
+      c.beginPath(); c.ellipse(x, y, u * (0.035 + (k % 3) * 0.012), u * 0.012, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    // Topic prop selection. Props move, rotate, bounce and react to the actor.
+    const prop = isMoney ? "coin" : isMind ? "brain" : isHistory ? "crown" : isTech ? "phone" : isLove ? "heart" : isSport ? "ball" : ["star", "book", "lightning"][Math.floor(R.rand(seed) * 3)];
+    const px = w * (S.idx % 2 ? 0.69 : 0.31), py = h * 0.40 + Math.sin(t * 2.1 + seed) * u * 0.025;
+    const spin = t * (isMind ? 1.8 : 0.85) + seed;
+    const pr = u * (isMind ? 0.105 : 0.085);
+    c.save(); c.translate(px, py); c.rotate(Math.sin(spin) * 0.18);
+    c.shadowColor = "rgba(0,0,0,.22)"; c.shadowBlur = u * 0.018; c.shadowOffsetY = u * 0.009;
+    if (prop === "coin") {
+      c.fillStyle = "#f7c948"; c.beginPath(); c.ellipse(0, 0, pr * (0.65 + 0.2 * Math.abs(Math.sin(t * 3))), pr, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#fff0a8"; c.lineWidth = u * 0.009; c.stroke(); c.fillStyle = "#8a5a00"; c.font = `900 ${pr}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("$", 0, 0);
+    } else if (prop === "brain") {
+      c.fillStyle = "#f28bb5"; c.strokeStyle = "#8f426d"; c.lineWidth = u * 0.008; c.beginPath();
+      c.moveTo(0, pr * .75); c.bezierCurveTo(-pr * 1.4, pr * .5, -pr * 1.1, -pr * .9, -pr * .25, -pr * .7); c.bezierCurveTo(pr * .1, -pr * 1.2, pr * 1.15, -pr * .7, pr * .85, 0); c.bezierCurveTo(pr * 1.3, pr * .85, pr * .35, pr * 1.1, 0, pr * .75); c.fill(); c.stroke();
+      c.strokeStyle = "#9e4c78"; c.beginPath(); c.moveTo(-pr*.25,-pr*.45); c.quadraticCurveTo(-pr*.65,0,-pr*.15,pr*.25); c.moveTo(pr*.25,-pr*.45); c.quadraticCurveTo(pr*.65,0,pr*.2,pr*.35); c.stroke();
+    } else if (prop === "heart") {
+      c.fillStyle = "#ff557f"; c.beginPath(); c.moveTo(0, pr*.8); c.bezierCurveTo(-pr*1.5,-pr*.1,-pr*.9,-pr*1.2,0,-pr*.55); c.bezierCurveTo(pr*.9,-pr*1.2,pr*1.5,-pr*.1,0,pr*.8); c.fill();
+    } else if (prop === "phone") {
+      c.fillStyle = "#20283a"; c.strokeStyle = "#a7f3ff"; c.lineWidth = u*.007; if (typeof R.rr === "function") R.rr(c,-pr*.58,-pr,pr*1.16,pr*2,pr*.18); else c.rect(-pr*.58,-pr,pr*1.16,pr*2); c.fill(); c.stroke(); c.fillStyle = accent; c.fillRect(-pr*.4,-pr*.65,pr*.8,pr*1.25);
+    } else if (prop === "ball") {
+      c.fillStyle = "#f8fafc"; c.beginPath(); c.arc(0,0,pr,0,Math.PI*2); c.fill(); c.strokeStyle = "#243047"; c.lineWidth = u*.006; c.stroke(); c.beginPath(); c.arc(0,0,pr*.55,0,Math.PI*2); c.stroke();
+    } else if (prop === "crown") {
+      c.fillStyle = "#f5c451"; c.beginPath(); c.moveTo(-pr,-pr*.2); c.lineTo(-pr*.8,-pr); c.lineTo(-pr*.25,-pr*.45); c.lineTo(0,-pr*1.15); c.lineTo(pr*.3,-pr*.45); c.lineTo(pr*.85,-pr); c.lineTo(pr,-pr*.2); c.lineTo(pr*.82,pr*.55); c.lineTo(-pr*.82,pr*.55); c.closePath(); c.fill();
+    } else if (prop === "lightning") {
+      c.fillStyle = "#ffe66d"; c.beginPath(); c.moveTo(pr*.1,-pr); c.lineTo(-pr*.65,pr*.05); c.lineTo(-pr*.08,pr*.05); c.lineTo(-pr*.35,pr); c.lineTo(pr*.72,-pr*.2); c.lineTo(pr*.12,-pr*.2); c.closePath(); c.fill();
+    } else {
+      c.fillStyle = accent2; c.beginPath(); c.arc(0,0,pr*.8,0,Math.PI*2); c.fill(); c.fillStyle="#fff"; c.beginPath(); c.arc(-pr*.25,-pr*.15,pr*.12,0,Math.PI*2); c.arc(pr*.25,-pr*.15,pr*.12,0,Math.PI*2); c.fill();
+    }
+    c.restore();
+    // Secondary orbiting particles and action streaks.
+    for (let k = 0; k < 7; k++) {
+      const a = t * (0.7 + k * .035) + seed + k * Math.PI * 2 / 7;
+      const rr = u * (0.13 + 0.025 * Math.sin(t * 1.6 + k));
+      c.globalAlpha = 0.45; c.fillStyle = k % 2 ? accent : accent2;
+      c.beginPath(); c.arc(px + Math.cos(a) * rr, py + Math.sin(a) * rr * .62, u * .0045, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    // Animated 2D character: articulated limbs, anticipation, squash/stretch,
+    // eye blinks and scene-dependent run/jump/talk/reaction cycle.
+    const action = `${S.sc.animation || ""} ${S.sc.type || ""}`.toLowerCase();
+    const jump = /hook|cta|surprise|shock|jump|loncat|kaget|terkejut/.test(action);
+    const run = /run|lari|walk|berjalan|point|media/.test(action) && !jump;
+    const react = /hook|stat|shock|surprise|kaget|terkejut/.test(action);
+    const think = /quote|think|pikir|renung/.test(action);
+    const point = /point|list|menunjuk|pointing/.test(action);
+    const wave = /cta|wave|melambai/.test(action);
+    const cycle = t * (run ? 8.5 : 3.1) + seed % 8;
+    const stride = Math.sin(cycle), airborne = jump ? Math.max(0, Math.sin(t * 3.4 + seed)) : run ? Math.abs(stride) * .12 : 0;
+    const bob = Math.sin(t * 3.2 + seed) * u * .008;
+    const ax = w * (S.idx % 2 ? .29 : .71) + Math.sin(t * (run ? 1.8 : .65) + seed) * u * (run ? .035 : .012);
+    const ay = floorY - airborne * u * .12 + bob;
+    const actorScale = u * (env.portrait ? .00082 : .00072);
+    c.save(); c.translate(ax, ay); c.scale(actorScale, actorScale);
+    c.scale(1 + Math.abs(stride) * (run ? .07 : .025), 1 - Math.abs(stride) * (run ? .06 : .02));
+    const skin="#f0b58e", hair="#272338", shirt=accent, pants="#26354b";
+    const line=(x1,y1,x2,y2,width,color)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";c.lineJoin="round";c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();};
+    const ellipse=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
+    // legs and shoes
+    const leg1=stride*(run?34:7), leg2=-leg1;
+    line(-18,-112,-25+leg1*.45,-58,18,pants); line(-25+leg1*.45,-58,-30+leg1,-9,14,pants);
+    line(18,-112,25+leg2*.45,-58,18,pants); line(25+leg2*.45,-58,30+leg2,-9,14,pants);
+    line(-30+leg1,-9,-4+leg1,-7,14,"#171b29"); line(30+leg2,-9,55+leg2,-7,14,"#171b29");
+    // torso, neck, swinging arms
+    c.fillStyle=shirt; c.beginPath(); c.moveTo(-42,-218); c.quadraticCurveTo(-53,-194,-45,-126); c.quadraticCurveTo(0,-108,45,-126); c.quadraticCurveTo(53,-194,42,-218); c.quadraticCurveTo(0,-239,-42,-218); c.fill();
+    c.fillStyle=skin;c.fillRect(-9,-242,18,25);
+    const arm=run?stride*30:Math.sin(t*2.2+seed)*12;
+    if (react) {
+      line(-39,-207,-72,-246,16,shirt); line(-72,-246,-84,-276,12,skin);
+      line(39,-207,72,-246,16,shirt); line(72,-246,84,-276,12,skin);
+    } else if (think) {
+      line(-39,-207,-62,-171,16,shirt); line(-62,-171,-32,-151,12,skin);
+      line(39,-207,58,-238,16,shirt); line(58,-238,30,-270,12,skin);
+    } else if (point) {
+      line(-39,-207,-66-arm*.2,-169,16,shirt); line(-66-arm*.2,-169,-73,-134,12,skin);
+      line(39,-207,78,-224,16,shirt); line(78,-224,112,-230,12,skin);
+    } else if (wave) {
+      line(-39,-207,-66,-169,16,shirt); line(-66,-169,-70,-134,12,skin);
+      line(39,-207,65,-246,16,shirt); line(65,-246,72,-290-Math.sin(t*8)*8,12,skin);
+    } else {
+      line(-39,-207,-64-arm*.35,-166,16,shirt); line(-64-arm*.35,-166,-67-arm,-126,12,skin);
+      line(39,-207,62+arm*.35,-170,16,shirt); line(62+arm*.35,-170,68+arm,-132,12,skin);
+    }
+    // head and readable expression
+    ellipse(0,-276,43,48,skin); c.fillStyle=hair;c.beginPath();c.arc(0,-291,44,Math.PI,Math.PI*2);c.lineTo(41,-277);c.quadraticCurveTo(18,-305,3,-284);c.quadraticCurveTo(-16,-264,-40,-280);c.closePath();c.fill();
+    const blink=Math.sin(t*2.4+seed)>0.985;
+    if(blink){line(-17,-279,-7,-279,4,"#30252a");line(8,-279,18,-279,4,"#30252a");} else {ellipse(-12,-280,3.5,5,"#30252a");ellipse(13,-280,3.5,5,"#30252a");}
+    c.strokeStyle="#9b514c";c.lineWidth=3;c.beginPath();
+    if (react) c.arc(1,-258,7,0,Math.PI*2); else if (jump) c.arc(1,-258,9,0,Math.PI); else c.arc(1,-258,9,0.15,Math.PI-.15);
+    c.stroke();
+    // hand accents, cheek blush and body shadow
+    ellipse(-25,-258,5,3,"rgba(230,100,120,.38)");ellipse(26,-258,5,3,"rgba(230,100,120,.38)");
+    c.restore();
+    // Topic-specific action burst on scene changes; animation is continuous, not a still overlay.
+    const impact = Math.max(0, 1 - t / .42) * (0.35 + env.energy * .65);
+    if (impact > .01) {
+      c.save(); c.globalAlpha = impact * .32; c.strokeStyle = accent2; c.lineWidth = u * .004;
+      for(let k=0;k<18;k++){const a=k*Math.PI/9, r=u*(.12+impact*.08);c.beginPath();c.moveTo(w*.5+Math.cos(a)*r,h*.46+Math.sin(a)*r);c.lineTo(w*.5+Math.cos(a)*(r+u*.09),h*.46+Math.sin(a)*(r+u*.09));c.stroke();}
+      c.restore();
+    }
+    c.restore();
   },
 
   drawDecor(c, env, lt, seed) {
@@ -819,6 +1208,10 @@ const Engine = {
 
   // gambar media (cover) dengan gerak kamera; return true jika ada media
   drawMedia(c, env, S, box, opts = {}) {
+    if (env.full2D) {
+      this.drawBackground(c, env, S, S.lt, S.prog);
+      return true; // animated 2D scene replaces uploaded still image
+    }
     const md = MediaStore.forScene(S.sc);
     const [x, y, bw, bh] = box;
     if (!md) return false;
