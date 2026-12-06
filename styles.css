@@ -258,3 +258,14 @@ select.compact { width: auto; padding: 8px 10px; }
 .caption-platform button { margin-top: 2px; }
 [data-pane="publish"] .sub { margin-top: 18px; }
 [data-pane="publish"] .sub:first-child { margin-top: 0; }
+
+/* MotionForge Pro 4.0 production pipeline */
+.pipeline-card{background:linear-gradient(180deg,rgba(124,92,255,.10),rgba(19,22,30,.65));border:1px solid rgba(124,92,255,.28);border-radius:12px;padding:12px;margin:8px 0 16px}
+.pipeline-card h3{font-size:.76rem;letter-spacing:.07em;color:#c7baff;margin:14px 0 4px}
+.pipeline-card h3:first-child{margin-top:0}
+.pipeline-output{background:#090b11;border:1px solid var(--line);border-radius:9px;padding:9px;margin-top:8px;max-height:240px;overflow:auto;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.pipeline-output a{display:block;margin:5px 0}
+.music-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.music-links a{display:inline-block;padding:6px 8px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-size:.75rem}
+.sfx-result{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sfx-result:last-child{border-bottom:0}.sfx-result .grow{min-width:0}.sfx-result small{display:block;color:var(--muted)}

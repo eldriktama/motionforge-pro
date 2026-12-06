@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MotionForge Pro 3.3</title>
+  <title>MotionForge Pro 4.0</title>
   <meta name="description" content="Ubah topik menjadi video motion graphic pendek langsung di browser." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,8 +15,8 @@
     <div class="brand">
       <div class="logo"><span></span></div>
       <div>
-        <h1>MotionForge <em>Pro 3.3</em></h1>
-        <p>AI storyboard → FLUX visuals → dynamic motion studio</p>
+        <h1>MotionForge <em>Pro 4.0</em></h1>
+        <p>Deep Research → Storyboard → Script → Audio → Animation Studio</p>
       </div>
     </div>
     <div class="top-actions">
@@ -41,8 +41,33 @@
       </nav>
 
       <section class="pane active" data-pane="create">
-        <label for="topic">Topik atau judul video</label>
-        <textarea id="topic" rows="2" placeholder="mis. Sejarah Candi Borobudur"></textarea>
+        <div class="pipeline-card">
+          <h3>01 · TOPIC & DEEP RESEARCH</h3>
+          <label for="topic">Topik pembahasan</label>
+          <textarea id="topic" rows="2" placeholder="Masukkan topik yang ingin dibahas secara mendalam"></textarea>
+          <button class="btn secondary small" id="btnResearch" type="button">🔎 Riset mendalam dengan sumber</button>
+          <p class="hint" id="researchStatus">Riset dilakukan sebelum storyboard. Hasil dan sumber dapat diperiksa.</p>
+          <div id="researchOutput" class="pipeline-output" hidden></div>
+          <h3>02 · STORYBOARD</h3>
+          <button class="btn secondary small" id="btnStoryboard" type="button" disabled>🎬 Buat storyboard dari hasil riset</button>
+          <p class="hint" id="storyboardStatus">Storyboard baru aktif setelah riset berhasil.</p>
+          <div id="storyboardOutput" class="pipeline-output" hidden></div>
+          <h3>03 · SCRIPT STUDIO</h3>
+          <label for="approvedScript">Edit atau tempel naskah final</label>
+          <textarea id="approvedScript" rows="8" placeholder="Naskah hasil storyboard akan muncul di sini. Kamu bisa mengeditnya atau mengganti dengan script sendiri."></textarea>
+          <div class="inline">
+            <label class="btn ghost small upload">Upload TXT / MD<input type="file" id="scriptUpload" accept=".txt,.md,text/plain,text/markdown" hidden /></label>
+            <button class="btn secondary small" id="btnApplyScript" type="button" disabled>Terapkan script</button>
+          </div>
+          <p class="hint" id="scriptStatus">Script bisa diedit, ditempel, atau diunggah sebelum visual dibuat.</p>
+          <h3>04 · MUSIC DIRECTOR</h3>
+          <p class="hint" id="musicRecommendation">Rekomendasi musik akan dibuat berdasarkan mood dan tema setelah riset.</p>
+          <div class="music-links" id="musicLinks" hidden></div>
+          <h3>05 · SFX ASSET LIBRARY</h3>
+          <div class="inline"><input id="sfxSearchQuery" type="text" placeholder="Cari SFX: footsteps, explosion, crowd…"/><button class="btn ghost small" id="btnSfxSearch" type="button">Cari SFX</button></div>
+          <p class="hint" id="sfxSearchStatus">Cari dan preview aset suara dari Freesound. API key diperlukan.</p>
+          <div id="sfxResults" class="pipeline-output"></div>
+        </div>
 
         <label>Tema visual</label>
         <div class="theme-grid" id="themeGrid"></div>
@@ -72,12 +97,12 @@
         <label class="check spaced"><input type="checkbox" id="characterAnimation" checked /> Aktifkan karakter animasi 2D (rig vektor)</label>
         <p class="hint">Karakter vektor bergerak dengan siklus berjalan, gestur, ekspresi, dan kedipan. Ini animasi 2D prosedural; bukan video AI generatif.</p>
 
-        <button class="btn primary big" id="btnGenerate" type="button">✨ Buat Video dari Topik</button>
+        <button class="btn primary big" id="btnGenerate" type="button" disabled>✨ Buat Preview Animasi dari Script Final</button>
         <div class="gen-status" id="genStatus"></div>
       </section>
 
       <section class="pane" data-pane="skills">
-        <p class="hint">Skill = cara video bergerak (tata letak, transisi, animasi teks, caption). Skill diambil dari repo GitHub bertopik <code>motionforge-skill</code>, hanya berupa data JSON sehingga aman.</p>
+        <p class="hint">Skill = bahasa gerak dan pengarahan visual. Pencarian GitHub kini mencoba topik motionforge-skill dan repository publik terkait 2D animation/motion graphics; hanya manifest JSON yang valid dipasang, kode repo tidak dieksekusi.</p>
         <div class="inline">
           <input type="text" id="skillQuery" placeholder="cari skill… (kosongkan = semua)" />
           <button class="btn secondary small" id="btnSkillSearch" type="button">Cari</button>
@@ -188,7 +213,7 @@
       </section>
 
       <section class="pane" data-pane="api">
-        <p class="hint">Gemini dipakai untuk naskah dan prompt. Gambar AI dibuat melalui Cloudflare Workers AI · FLUX.1 Schnell. URL Worker disimpan di perangkat ini; token Cloudflare wajib disimpan sebagai Secret di Worker, bukan di halaman GitHub.</p>
+        <p class="hint">Gemini digunakan untuk Deep Research berbasis Google Search, storyboard, dan caption. Gambar AI dibuat melalui Cloudflare Workers AI · FLUX.1 Schnell. URL Worker disimpan di perangkat ini; token Cloudflare wajib disimpan sebagai Secret di Worker, bukan di halaman GitHub.</p>
         <label for="keyGemini">Gemini API key <span class="tag">paling disarankan</span></label>
         <input type="password" id="keyGemini" placeholder="AIza…" autocomplete="off" />
         <p class="hint">Gemini teks: buat API key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Kuota gambar Gemini tidak diperlukan karena gambar memakai FLUX.</p>
@@ -200,7 +225,7 @@
         <label class="check spaced"><input type="checkbox" id="preferVideo" /> Utamakan klip video (Pexels)</label>
         <label for="keyPixabay">Pixabay API key</label>
         <input type="password" id="keyPixabay" autocomplete="off" />
-        <label for="keyFreesound">Freesound API key (musik)</label>
+        <label for="keyFreesound">Freesound API key (SFX library)</label>
         <input type="password" id="keyFreesound" autocomplete="off" />
         <div class="inline" style="margin-top:12px">
           <button class="btn secondary small" id="btnSaveKeys" type="button">Simpan kunci</button>
@@ -315,7 +340,7 @@
     </aside>
   </main>
 
-  <footer class="footer">MotionForge Pro 3.3 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
+  <footer class="footer">MotionForge Pro 4.0 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
 
   <script src="vendor/mp4-muxer.js"></script>
   <script src="js/data.js"></script>
