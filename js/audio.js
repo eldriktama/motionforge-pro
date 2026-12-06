@@ -312,21 +312,29 @@ const AudioEngine = {
 
   directorSfx(style, scene, index, fallback) {
     const type = scene?.type || "point";
-    if (style === "playful") {
-      if (type === "hook" || type === "cta") return "pop";
-      if (type === "list" || type === "stat") return "bounce";
-      return index === 0 ? "pop" : "softwhoosh";
+    const text = `${scene?.text || ""} ${scene?.headline || ""} ${scene?.shot || ""}`.toLowerCase();
+    const skillId = String(scene?.skillId || fallback || "").toLowerCase();
+    if (style === "rhythm") return type === "hook" ? "kick" : type === "stat" ? "snare" : type === "cta" ? "clap" : "tick";
+    if (style === "digital" || /glitch|cyber|digital/.test(skillId)) {
+      if (/(error|gagal|salah|warning)/.test(text)) return "error";
+      if (type === "stat") return "zap";
+      return index % 2 ? "laser" : "digital";
     }
-    if (style === "digital") {
-      if (type === "stat") return "digital";
-      if (type === "list") return "tick";
-      return "digital";
+    if (style === "playful" || /meme|cartoon|elastic|toycore/.test(skillId)) {
+      if (/(bonk|jatuh|tabrak|salah|fail)/.test(text)) return "bonk";
+      if (type === "hook") return "scratch";
+      if (type === "stat" || type === "list") return "coin";
+      if (type === "cta") return "levelup";
+      return index % 2 ? "bounce" : "pop";
     }
     if (style === "minimal") return index === 0 ? "softwhoosh" : "click";
-    if (type === "hook" || type === "cta") return "impact";
-    if (type === "stat") return "boom";
+    if (/(uang|harga|rp |rupiah|persen|%|juta|ribu|angka|data)/.test(text) || type === "stat") return "coin";
+    if (type === "hook") return style === "auto" ? "scratch" : "impact";
+    if (type === "cta") return "levelup";
     if (type === "quote") return "riser";
-    return "whoosh";
+    if (type === "list") return "tick";
+    if (/(laser|tembak|game|gameplay|teknologi|robot)/.test(text)) return "laser";
+    return index % 3 === 1 ? "softwhoosh" : "whoosh";
   },
 
   playSfx(ctx, dest, kind, T, isIntro, keep) {
@@ -448,6 +456,51 @@ const AudioEngine = {
       g.connect(dest);
       o.start(T);
       o.stop(T + 1.5);
+    } else if (kind === "bonk") {
+      const o = keep(ctx.createOscillator()), g = keep(ctx.createGain());
+      o.type = "triangle"; o.frequency.setValueAtTime(190, T);
+      o.frequency.exponentialRampToValueAtTime(58, T + 0.22);
+      g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.34, T + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, T + 0.28);
+      o.connect(g); g.connect(dest); o.start(T); o.stop(T + 0.3);
+    } else if (kind === "scratch") {
+      const n = keep(ctx.createBufferSource()), f = keep(ctx.createBiquadFilter()), g = keep(ctx.createGain());
+      n.buffer = noise; f.type = "bandpass"; f.Q.value = 2.5;
+      f.frequency.setValueAtTime(4200, T); f.frequency.exponentialRampToValueAtTime(500, T + 0.24);
+      g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.24, T + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, T + 0.28);
+      n.connect(f); f.connect(g); g.connect(dest); n.start(T); n.stop(T + 0.3);
+    } else if (kind === "coin" || kind === "levelup") {
+      const notes = kind === "coin" ? [990, 1480] : [523, 659, 784, 1046];
+      notes.forEach((hz, i) => {
+        const o = keep(ctx.createOscillator()), g = keep(ctx.createGain()), t = T + i * (kind === "coin" ? 0.055 : 0.075);
+        o.type = "sine"; o.frequency.setValueAtTime(hz, t);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.26);
+      });
+    } else if (kind === "laser" || kind === "zap" || kind === "error") {
+      const o = keep(ctx.createOscillator()), g = keep(ctx.createGain());
+      o.type = kind === "error" ? "sawtooth" : "square";
+      const startHz = kind === "laser" ? 1800 : kind === "zap" ? 900 : 260;
+      const endHz = kind === "laser" ? 180 : kind === "zap" ? 180 : 90;
+      o.frequency.setValueAtTime(startHz, T); o.frequency.exponentialRampToValueAtTime(endHz, T + 0.16);
+      g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.1, T + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, T + 0.19);
+      o.connect(g); g.connect(dest); o.start(T); o.stop(T + 0.2);
+    } else if (kind === "kick" || kind === "snare" || kind === "clap") {
+      if (kind === "kick") {
+        const o = keep(ctx.createOscillator()), g = keep(ctx.createGain());
+        o.type = "sine"; o.frequency.setValueAtTime(145, T); o.frequency.exponentialRampToValueAtTime(42, T + 0.16);
+        g.gain.setValueAtTime(0.28, T); g.gain.exponentialRampToValueAtTime(0.0001, T + 0.2);
+        o.connect(g); g.connect(dest); o.start(T); o.stop(T + 0.22);
+      } else {
+        const n = keep(ctx.createBufferSource()), f = keep(ctx.createBiquadFilter()), g = keep(ctx.createGain());
+        n.buffer = noise; f.type = "highpass"; f.frequency.value = kind === "clap" ? 1300 : 1800;
+        g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(kind === "clap" ? 0.2 : 0.14, T + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, T + (kind === "clap" ? 0.16 : 0.1));
+        n.connect(f); f.connect(g); g.connect(dest); n.start(T); n.stop(T + 0.18);
+      }
     }
   },
 

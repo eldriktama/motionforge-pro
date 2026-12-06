@@ -163,7 +163,7 @@ const ScriptGenerator = {
   },
 
   async fromGemini(topic, styleKey, sceneCount, targetSec) {
-    const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.serius;
+    const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const prompt =
       `Kamu penulis naskah video pendek (Reels/Shorts) berbahasa Indonesia.\n` +
       `Topik: "${topic}"\nGaya/nada: ${style.label}\n` +
@@ -231,7 +231,8 @@ const ScriptGenerator = {
     const subject = TextUtil.subject(topic);
     const subjDisplay = subject.charAt(0).toUpperCase() + subject.slice(1);
     const topicKeywords = TextUtil.keywordsEN(subject) || "";
-    const template = SCRIPT_TEMPLATES[styleKey] || SCRIPT_TEMPLATES.serius;
+    const templateTone = (STYLE_PRESETS[styleKey] && STYLE_PRESETS[styleKey].tone) || styleKey;
+    const template = SCRIPT_TEMPLATES[templateTone] || SCRIPT_TEMPLATES.serius;
 
     const scenes = template.map(([line, hint, fixedHead], i) => {
       let text = line.replace("{S}", i === 0 || line.startsWith("{S}") ? subjDisplay : subject.toLowerCase());

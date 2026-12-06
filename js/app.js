@@ -6,13 +6,14 @@
 const $ = id => document.getElementById(id);
 const STORE_KEY = "motionforge_pro_project_v1";
 const THEME_KICKER = {
-  serius: "Edukasi", komedi: "Ngakak", sinematik: "Kisah", energik: "Wajib tahu", minimalis: "Catatan",
-  dokumenter: "Investigasi", futuristik: "Masa depan", nostalgia: "Kilas balik", motivasi: "Motivasi", storytelling: "Cerita"
+  brainrotUniverse: "NO CONTEXT", y2kCyberPop: "Y2K MODE", stickerBomb: "STICKER DROP", glitchcore: "SYSTEM CHAOS",
+  hyperpopFever: "FULL SEND", mangaExplosion: "PLOT TWIST", dreamcoreWeird: "DREAM LOGIC", internetChaos: "INTERNET MOMENT",
+  liquidChrome: "CHROME MODE", toycore3D: "PLAY MODE"
 };
 
 const DEFAULTS = {
   topic: "Sejarah Candi Borobudur",
-  theme: "sinematik",
+  theme: "brainrotUniverse",
   skillId: "pro-kinetic",
   aspect: "9:16",
   autoDur: true,
@@ -21,7 +22,7 @@ const DEFAULTS = {
   musicOn: true,
   musicVol: 0.8,
   sfxOn: true,
-  sfxStyle: "cinematic",
+  sfxStyle: "auto",
   sfxVol: 0.85,
   brand: { name: "", cta: "IKUTI", watermark: true, logo: "" },
   subPos: "bottom",
@@ -93,7 +94,7 @@ function setStatus(text, kind = "") {
 /* ------------------------------------------------------------------ */
 /* Proyek & timeline                                                   */
 /* ------------------------------------------------------------------ */
-function theme() { return STYLE_PRESETS[state.theme] || STYLE_PRESETS.sinematik; }
+function theme() { return STYLE_PRESETS[state.theme] || STYLE_PRESETS.brainrotUniverse; }
 function skill() { return state.tempSkill || SkillRegistry.get(state.skillId); }
 
 function dims(short) {
@@ -111,22 +112,36 @@ const sceneWords = sc => String(sc.text || "").replace(/\*/g, "").split(/\s+/).f
 
 function autoSceneSeconds(sc) {
   const n = sceneWords(sc).length;
-  const speak = n / 2.6;
-  const base = (() => {
+  const speak = n / 2.65;
+  const roleBase = (() => {
     switch (sc.type) {
-      case "hook": return Math.max(2.8, speak + 1.0);
-      case "stat": return Math.max(3.6, speak + 1.2);
-      case "list": return Math.max(1.4 + (sc.items || []).length * 0.95, speak + 1.2);
-      case "quote": return Math.max(3.2, n / 2.3 + 1.4);
-      case "cta": return Math.max(3.4, speak + 1.6);
-      default: return Math.max(2.6, speak + 1.0);
+      case "hook": return Math.max(2.5, speak + 0.75);
+      case "stat": return Math.max(3.1, speak + 0.95);
+      case "list": return Math.max(1.25 + (sc.items || []).length * 0.82, speak + 0.95);
+      case "quote": return Math.max(2.9, n / 2.35 + 1.15);
+      case "cta": return Math.max(3.0, speak + 1.25);
+      case "media": return Math.max(2.4, speak + 0.65);
+      default: return Math.max(2.25, speak + 0.8);
     }
   })();
-  const themePace = { serius:1.08, komedi:0.84, sinematik:1.22, energik:0.78, minimalis:1.16, dokumenter:1.12, futuristik:0.86, nostalgia:1.12, motivasi:0.92, storytelling:1.18 }[state.theme] || 1;
+  const preset = theme();
+  const themePace = {
+    brainrotUniverse:0.82, y2kCyberPop:0.9, stickerBomb:0.84, glitchcore:0.82,
+    hyperpopFever:0.76, mangaExplosion:0.94, dreamcoreWeird:1.16,
+    internetChaos:0.8, liquidChrome:1.08, toycore3D:0.9
+  }[state.theme] || 1;
   const energy = Math.max(0, Math.min(1, Number(skill().energy ?? 0.5)));
-  const skillPace = 1.12 - energy * 0.24;
-  const typePace = sc.type === "hook" ? 0.82 : sc.type === "stat" ? 1.08 : sc.type === "quote" ? 1.16 : 1;
-  return Math.max(1.25, base * themePace * skillPace * typePace);
+  const skillPace = 1.16 - energy * 0.3;
+  const rolePace = sc.type === "hook" ? 0.82 : sc.type === "stat" ? 1.1 : sc.type === "quote" ? 1.18 : sc.type === "cta" ? 1.08 : 1;
+  const shot = String(sc.shot || "").toLowerCase();
+  const animation = String(sc.animation || "").toLowerCase();
+  const visualCue = `${shot} ${animation} ${sc.imagePrompt || ""}`;
+  const fastVisual = /(rapid|fast|quick|whip|action|impact|close.?up|punch|zoom|run|explosion|burst|shake|snappy|cepat|hentak)/i.test(visualCue);
+  const slowVisual = /(wide|establish|slow|dolly|panoramic|atmospheric|calm|float|drift|tenang|lebar|panorama)/i.test(visualCue);
+  const visualPace = fastVisual ? 0.84 : slowVisual ? 1.18 : 1;
+  const textPace = n > 22 ? 1.12 : n < 7 ? 0.92 : 1;
+  const themeEnergy = preset?.tone === "sinematik" || preset?.tone === "nostalgia" ? 0.04 : 0;
+  return Math.max(1.2, roleBase * themePace * skillPace * rolePace * visualPace * textPace * (1 + themeEnergy));
 }
 
 function voLength() {

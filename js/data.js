@@ -26,104 +26,104 @@ const FONT_WEIGHT = {
 };
 
 const STYLE_PRESETS = {
-  serius: {
-    decor: "grid",
-    label: "Serius & Edukatif",
-    bg: ["#0b1324", "#1e3a8a"], accent: "#38bdf8", accent2: "#a5f3fc",
-    text: "#f8fafc", muted: "rgba(226,232,240,0.72)", panel: "#0f172a",
+  brainrotUniverse: {
+    decor: "bursts",
+    label: "BRAINROT UNIVERSE 🧠",
+    bg: ["#271044", "#ff3d9a"], accent: "#d9ff00", accent2: "#42f5e9",
+    text: "#ffffff", muted: "rgba(226,232,240,0.72)", panel: "#0f172a",
     highlightBg: "#38bdf8", highlightText: "#04101e",
-    font: "montserrat", bodyFont: "inter", upper: false,
-    subBox: "bar", tone: "serius",
+    font: "#fredoka", bodyFont: "inter", upper: false,
+    subBox: "bar", tone: "komedi",
     music: { bpm: 92, root: 50, scale: "minor", prog: [0, 5, 3, 4], pad: 0.5, arp: { rate: 2, level: 0.18, type: "triangle" }, bass: "quarters", kick: "none", hat: "none" }
   },
-  komedi: {
-    decor: "dots",
-    label: "Komedi & Satire",
-    bg: ["#fde047", "#fb923c"], accent: "#111827", accent2: "#ef4444",
-    text: "#111827", muted: "rgba(17,24,39,0.7)", panel: "#fffbeb",
+  y2kCyberPop: {
+    decor: "rings",
+    label: "Y2K CYBER POP 💿",
+    bg: ["#180b3a", "#00d9ff"], accent: "#ff4fd8", accent2: "#c8ff00",
+    text: "#ffffff", muted: "rgba(17,24,39,0.7)", panel: "#fffbeb",
     highlightBg: "#111827", highlightText: "#fde047",
-    font: "fredoka", bodyFont: "fredoka", upper: false,
-    subBox: "comic", tone: "komedi",
+    font: "grotesk", bodyFont: "fredoka", upper: false,
+    subBox: "comic", tone: "futuristik",
     music: { bpm: 124, root: 60, scale: "major", prog: [0, 4, 5, 3], pad: 0.15, arp: { rate: 4, level: 0.22, type: "square" }, bass: "bounce", kick: "half", hat: "offbeat" }
   },
-  sinematik: {
-    decor: "none",
-    label: "Sinematik & Dramatis",
-    bg: ["#09090b", "#450a0a"], accent: "#fbbf24", accent2: "#f59e0b",
-    text: "#fef3c7", muted: "rgba(254,243,199,0.65)", panel: "#0c0a09",
+  stickerBomb: {
+    decor: "bursts",
+    label: "STICKER BOMB 🎟️",
+    bg: ["#ff5e5b", "#ffcc00"], accent: "#21114d", accent2: "#00e5a8",
+    text: "#ffffff", muted: "rgba(254,243,199,0.65)", panel: "#0c0a09",
     highlightBg: "#fbbf24", highlightText: "#18181b",
-    font: "playfair", bodyFont: "lora", upper: false,
-    subBox: "glow", tone: "sinematik",
+    font: "fredoka", bodyFont: "lora", upper: false,
+    subBox: "glow", tone: "energik",
     music: { bpm: 70, root: 45, scale: "minor", prog: [0, 5, 2, 6], pad: 0.8, arp: null, bass: "whole", kick: "boom", hat: "none" }
   },
-  energik: {
-    decor: "rings",
-    label: "Energik & Hype",
-    bg: ["#2e1065", "#be123c"], accent: "#facc15", accent2: "#22d3ee",
-    text: "#ffffff", muted: "rgba(255,255,255,0.75)", panel: "#1e0b3a",
+  glitchcore: {
+    decor: "grid",
+    label: "GLITCHCORE 👾",
+    bg: ["#080b22", "#5b21b6"], accent: "#00f5ff", accent2: "#ff2bd6",
+    text: "#f8fafc", muted: "rgba(255,255,255,0.75)", panel: "#1e0b3a",
     highlightBg: "#facc15", highlightText: "#18041c",
-    font: "bebas", bodyFont: "montserrat", upper: true,
-    subBox: "slam", tone: "energik",
+    font: "grotesk", bodyFont: "montserrat", upper: true,
+    subBox: "slam", tone: "futuristik",
     music: { bpm: 128, root: 53, scale: "minor", prog: [0, 6, 5, 4], pad: 0.3, arp: { rate: 4, level: 0.16, type: "sawtooth" }, bass: "eighths", kick: "four", hat: "eighths" }
   },
-  minimalis: {
-    decor: "lines",
-    label: "Minimalis & Tenang",
-    bg: ["#f8fafc", "#e2e8f0"], accent: "#0f172a", accent2: "#64748b",
-    text: "#0f172a", muted: "rgba(15,23,42,0.5)", panel: "#ffffff",
+  hyperpopFever: {
+    decor: "bursts",
+    label: "HYPERPOP FEVER 💖",
+    bg: ["#ff2d95", "#5b2bff"], accent: "#d7ff00", accent2: "#00eaff",
+    text: "#ffffff", muted: "rgba(15,23,42,0.5)", panel: "#ffffff",
     highlightBg: "#0f172a", highlightText: "#f8fafc",
-    font: "inter", bodyFont: "inter", upper: false,
-    subBox: "line", tone: "minimalis",
+    font: "archivo", bodyFont: "inter", upper: false,
+    subBox: "line", tone: "energik",
     music: { bpm: 80, root: 60, scale: "major", prog: [0, 3, 5, 4], pad: 0.25, arp: { rate: 2, level: 0.2, type: "sine" }, bass: "whole", kick: "none", hat: "none" }
   },
-  dokumenter: {
-    decor: "lines",
-    label: "Dokumenter Investigatif",
-    bg: ["#171412", "#3f3a36"], accent: "#eab308", accent2: "#fde68a",
-    text: "#fafaf9", muted: "rgba(250,250,249,0.65)", panel: "#1c1917",
+  mangaExplosion: {
+    decor: "bursts",
+    label: "MANGA EXPLOSION 💥",
+    bg: ["#fff7ed", "#ffb4d8"], accent: "#111827", accent2: "#e11d48",
+    text: "#111827", muted: "rgba(250,250,249,0.65)", panel: "#1c1917",
     highlightBg: "#eab308", highlightText: "#171412",
-    font: "courier", bodyFont: "courier", upper: true,
-    subBox: "typewriter", tone: "dokumenter",
+    font: "archivo", bodyFont: "courier", upper: true,
+    subBox: "typewriter", tone: "storytelling",
     music: { bpm: 96, root: 45, scale: "minor", prog: [0, 0, 5, 4], pad: 0.4, arp: null, bass: "eighths", kick: "half", hat: "tick" }
   },
-  futuristik: {
-    decor: "grid",
-    label: "Futuristik & Sci-Fi",
-    bg: ["#020617", "#083344"], accent: "#22d3ee", accent2: "#a78bfa",
-    text: "#ecfeff", muted: "rgba(207,250,254,0.65)", panel: "#020617",
+  dreamcoreWeird: {
+    decor: "blobs",
+    label: "DREAMCORE WEIRD 🫧",
+    bg: ["#171044", "#a78bfa"], accent: "#f0abfc", accent2: "#67e8f9",
+    text: "#ffffff", muted: "rgba(207,250,254,0.65)", panel: "#020617",
     highlightBg: "#22d3ee", highlightText: "#020617",
-    font: "grotesk", bodyFont: "grotesk", upper: true,
-    subBox: "cyber", tone: "futuristik",
+    font: "dmserif", bodyFont: "grotesk", upper: true,
+    subBox: "cyber", tone: "nostalgia",
     music: { bpm: 118, root: 50, scale: "minor", prog: [0, 3, 4, 6], pad: 0.35, arp: { rate: 4, level: 0.17, type: "sawtooth" }, bass: "eighths", kick: "four", hat: "offbeat" }
   },
-  nostalgia: {
+  internetChaos: {
     decor: "dots",
-    label: "Nostalgia & Retro",
-    bg: ["#431407", "#9a3412"], accent: "#fdba74", accent2: "#fed7aa",
-    text: "#ffedd5", muted: "rgba(255,237,213,0.7)", panel: "#2a0e05",
+    label: "INTERNET CHAOS 🌀",
+    bg: ["#161616", "#6d28d9"], accent: "#facc15", accent2: "#fb7185",
+    text: "#ffffff", muted: "rgba(255,237,213,0.7)", panel: "#2a0e05",
     highlightBg: "#fed7aa", highlightText: "#431407",
-    font: "dmserif", bodyFont: "lora", upper: false,
-    subBox: "retro", tone: "nostalgia",
+    font: "fredoka", bodyFont: "lora", upper: false,
+    subBox: "retro", tone: "komedi",
     music: { bpm: 82, root: 55, scale: "major", prog: [0, 5, 3, 4], pad: 0.5, arp: { rate: 2, level: 0.14, type: "triangle" }, bass: "quarters", kick: "lofi", hat: "offbeat" }
   },
-  motivasi: {
+  liquidChrome: {
     decor: "rings",
-    label: "Motivasi & Bold",
-    bg: ["#0f172a", "#1d4ed8"], accent: "#facc15", accent2: "#fde047",
+    label: "LIQUID CHROME 🪩",
+    bg: ["#111827", "#475569"], accent: "#e2e8f0", accent2: "#a5f3fc",
     text: "#ffffff", muted: "rgba(255,255,255,0.75)", panel: "#0b1120",
     highlightBg: "#facc15", highlightText: "#0f172a",
-    font: "archivo", bodyFont: "montserrat", upper: true,
-    subBox: "slam", tone: "motivasi",
+    font: "grotesk", bodyFont: "montserrat", upper: true,
+    subBox: "slam", tone: "sinematik",
     music: { bpm: 104, root: 52, scale: "major", prog: [5, 3, 0, 4], pad: 0.6, arp: { rate: 2, level: 0.14, type: "triangle" }, bass: "eighths", kick: "four", hat: "none" }
   },
-  storytelling: {
+  toycore3D: {
     decor: "blobs",
-    label: "Storytelling Hangat",
-    bg: ["#1e1b4b", "#5b21b6"], accent: "#fda4af", accent2: "#fecdd3",
-    text: "#fff1f2", muted: "rgba(255,241,242,0.7)", panel: "#1e1b4b",
+    label: "TOYCORE 3D 🧸",
+    bg: ["#fef08a", "#fb7185"], accent: "#4c1d95", accent2: "#06b6d4",
+    text: "#1f1147", muted: "rgba(255,241,242,0.7)", panel: "#1e1b4b",
     highlightBg: "#fda4af", highlightText: "#1e1b4b",
-    font: "lora", bodyFont: "lora", upper: false,
-    subBox: "glow", tone: "storytelling",
+    font: "fredoka", bodyFont: "lora", upper: false,
+    subBox: "glow", tone: "komedi",
     music: { bpm: 88, root: 57, scale: "major", prog: [0, 4, 5, 3], pad: 0.4, arp: { rate: 2, level: 0.2, type: "triangle" }, bass: "whole", kick: "none", hat: "none" }
   }
 };
@@ -151,82 +151,16 @@ const SCENE_TYPES = {
 };
 
 const BUILTIN_SKILLS = [
-  {
-    id: "pro-kinetic", name: "Kinetic Pro", author: "MotionForge Pro", source: "builtin",
-    description: "Judul raksasa muncul dari balik garis (mask reveal), transisi punch-zoom, caption pop per kata.",
-    layout: "kinetic", transition: "zoom", transitionDuration: 0.4, textAnimation: "rise",
-    mediaMotion: "parallax", overlay: 0.6, wordsPerPhrase: 3, showSubtitles: true, sfx: "whoosh", energy: 0.8
-  },
-  {
-    id: "pro-explainer", name: "Explainer Bernomor", author: "MotionForge Pro", source: "builtin",
-    description: "Nomor besar bergaris, kartu foto melayang, transisi slide. Cocok untuk tips & edukasi.",
-    layout: "explainer", transition: "slide", transitionDuration: 0.45, textAnimation: "rise",
-    mediaMotion: "kenburns", overlay: 0.2, wordsPerPhrase: 4, showSubtitles: true, sfx: "click", energy: 0.55
-  },
-  {
-    id: "pro-cinema", name: "Sinema Dokumenter", author: "MotionForge Pro", source: "builtin",
-    description: "Foto layar penuh, lower-third elegan, letterbox, grain, transisi fade panjang.",
-    layout: "story", transition: "fade", transitionDuration: 0.9, textAnimation: "blur",
-    mediaMotion: "kenburns", overlay: 0.35, wordsPerPhrase: 5, showSubtitles: true, letterbox: true, grain: true, sfx: "boom", energy: 0.25
-  },
-  {
-    id: "pro-hype", name: "Hype Shorts", author: "MotionForge Pro", source: "builtin",
-    description: "Cepat & padat: whip-pan, kata menghentak, guncangan kamera kecil di setiap beat.",
-    layout: "kinetic", transition: "whip", transitionDuration: 0.3, textAnimation: "slam",
-    mediaMotion: "parallax", overlay: 0.55, wordsPerPhrase: 2, showSubtitles: true, sfx: "whoosh", energy: 1, captionStyle: "slam"
-  },
-  {
-    id: "pro-product", name: "Product Showcase", author: "MotionForge Pro", source: "builtin",
-    description: "Gambar di dalam mockup HP/browser dengan chip kata kunci, transisi iris.",
-    layout: "showcase", transition: "iris", transitionDuration: 0.5, textAnimation: "pop",
-    mediaMotion: "float", overlay: 0.15, wordsPerPhrase: 3, showSubtitles: true, sfx: "click", energy: 0.6
-  },
-  {
-    id: "pro-hud", name: "Tech HUD", author: "MotionForge Pro", source: "builtin",
-    description: "Sudut HUD, scanline, data readout, transisi glitch RGB.",
-    layout: "hud", transition: "glitch", transitionDuration: 0.35, textAnimation: "typewriter",
-    mediaMotion: "pan", overlay: 0.5, wordsPerPhrase: 3, showSubtitles: true, sfx: "click", energy: 0.7, decor: "grid"
-  },
-  {
-    id: "pro-editorial", name: "Editorial Majalah", author: "MotionForge Pro", source: "builtin",
-    description: "Layar terbelah: foto + tipografi serif besar, transisi wipe berwarna.",
-    layout: "editorial", transition: "wipe", transitionDuration: 0.6, textAnimation: "rise",
-    mediaMotion: "kenburns", overlay: 0, wordsPerPhrase: 4, showSubtitles: false, sfx: "whoosh", energy: 0.35
-  },
-  {
-    id: "pro-quote", name: "Renungan Quote", author: "MotionForge Pro", source: "builtin",
-    description: "Setiap poin menjadi kutipan yang terungkap per kata, tempo tenang.",
-    layout: "quote", transition: "fade", transitionDuration: 0.8, textAnimation: "fade",
-    mediaMotion: "kenburns", overlay: 0.65, wordsPerPhrase: 4, showSubtitles: false, sfx: "none", energy: 0.2
-  },
-  {
-    id: "pro-genz-chaos", name: "GEN Z CHAOS ⚡", author: "MotionForge Pro", source: "builtin",
-    description: "Gerak super aktif: glitch-cut, whip zoom, burst particles, caption slam dan kamera punch. Untuk Shorts yang menghentak.",
-    layout: "kinetic", transition: "glitch", transitionDuration: 0.24, textAnimation: "slam",
-    mediaMotion: "parallax", overlay: 0.42, wordsPerPhrase: 2, showSubtitles: true,
-    sfx: "boom", energy: 1, decor: "bursts", captionStyle: "slam", textCase: "upper"
-  },
-  {
-    id: "pro-meme-pop", name: "MEME POP 💥", author: "MotionForge Pro", source: "builtin",
-    description: "Pop-in elastis, zoom punch, elemen komik dan aksen ledakan pada poin penting. Lebih playful dan ekspresif.",
-    layout: "explainer", transition: "flash", transitionDuration: 0.28, textAnimation: "pop",
-    mediaMotion: "float", overlay: 0.18, wordsPerPhrase: 2, showSubtitles: true,
-    sfx: "click", energy: 0.95, decor: "bursts", captionStyle: "comic"
-  },
-  {
-    id: "pro-glitchcore", name: "GLITCHCORE DIGITAL", author: "MotionForge Pro", source: "builtin",
-    description: "RGB split, scanline, data burst, glitch transition dan gerak kamera cepat untuk tema teknologi/gaming.",
-    layout: "hud", transition: "glitch", transitionDuration: 0.32, textAnimation: "typewriter",
-    mediaMotion: "pan", overlay: 0.38, wordsPerPhrase: 2, showSubtitles: true,
-    sfx: "whoosh", energy: 0.92, decor: "grid", captionStyle: "cyber", textCase: "upper"
-  },
-  {
-    id: "pro-speed-ramp", name: "SPEED RAMP CUT", author: "MotionForge Pro", source: "builtin",
-    description: "Tempo potongan cepat, slide-whip, zoom berlapis, parallax dan teks pendek yang masuk bertubi-tubi.",
-    layout: "kinetic", transition: "whip", transitionDuration: 0.22, textAnimation: "slam",
-    mediaMotion: "parallax", overlay: 0.28, wordsPerPhrase: 2, showSubtitles: true,
-    sfx: "whoosh", energy: 0.98, decor: "rings", captionStyle: "outline"
-  }
+  { id:"brainrot-overload", name:"Brainrot Overload 🧠", author:"MotionForge Pro", source:"builtin", description:"Pacing absurd, punch zoom, sticker burst, caption super pendek dan perubahan visual yang sengaja mengejutkan.", layout:"kinetic", transition:"glitch", transitionDuration:0.22, textAnimation:"slam", mediaMotion:"parallax", overlay:0.34, wordsPerPhrase:2, showSubtitles:true, sfx:"boom", energy:1, decor:"bursts", captionStyle:"slam", textCase:"upper" },
+  { id:"adhd-switch", name:"ADHD Attention Switch ⚡", author:"MotionForge Pro", source:"builtin", description:"Alih fokus cepat antar detail, framing dekat-jauh, pop-up label dan potongan pendek untuk menjaga perhatian.", layout:"explainer", transition:"whip", transitionDuration:0.2, textAnimation:"pop", mediaMotion:"pan", overlay:0.22, wordsPerPhrase:2, showSubtitles:true, sfx:"whoosh", energy:0.98, decor:"dots", captionStyle:"outline" },
+  { id:"meme-reaction", name:"Meme Reaction Motion 😂", author:"MotionForge Pro", source:"builtin", description:"Reaksi komik, bonk/pop, freeze-frame, zoom punch dan caption meme yang ekspresif.", layout:"kinetic", transition:"flash", transitionDuration:0.25, textAnimation:"pop", mediaMotion:"float", overlay:0.16, wordsPerPhrase:2, showSubtitles:true, sfx:"click", energy:0.95, decor:"bursts", captionStyle:"comic" },
+  { id:"hyperpop-velocity", name:"Hyperpop Velocity 💿", author:"MotionForge Pro", source:"builtin", description:"Gerak cepat berlapis, whip-pan, RGB-style glitch, beat cut dan tipografi neon.", layout:"kinetic", transition:"whip", transitionDuration:0.18, textAnimation:"slam", mediaMotion:"parallax", overlay:0.3, wordsPerPhrase:2, showSubtitles:true, sfx:"whoosh", energy:1, decor:"rings", captionStyle:"glow" },
+  { id:"elastic-cartoon", name:"Elastic Cartoon 🫠", author:"MotionForge Pro", source:"builtin", description:"Masuk-keluar lentur, squash-and-stretch, bounce, kartu melayang dan aksen komik.", layout:"showcase", transition:"zoom", transitionDuration:0.32, textAnimation:"pop", mediaMotion:"float", overlay:0.18, wordsPerPhrase:3, showSubtitles:true, sfx:"click", energy:0.88, decor:"blobs", captionStyle:"comic" },
+  { id:"glitch-attack", name:"Glitch Attack 👾", author:"MotionForge Pro", source:"builtin", description:"Digital tear, scanline, flicker, glitch cut dan kamera pan agresif untuk gaming atau teknologi.", layout:"hud", transition:"glitch", transitionDuration:0.2, textAnimation:"typewriter", mediaMotion:"pan", overlay:0.42, wordsPerPhrase:2, showSubtitles:true, sfx:"whoosh", energy:0.96, decor:"grid", captionStyle:"cyber", textCase:"upper" },
+  { id:"3d-pop-explosion", name:"3D Pop Explosion 💥", author:"MotionForge Pro", source:"builtin", description:"Objek visual terasa muncul ke depan melalui scale pop, burst, depth/parallax dan highlight tebal.", layout:"showcase", transition:"zoom", transitionDuration:0.28, textAnimation:"slam", mediaMotion:"parallax", overlay:0.2, wordsPerPhrase:3, showSubtitles:true, sfx:"boom", energy:0.92, decor:"bursts", captionStyle:"comic" },
+  { id:"kinetic-type-madness", name:"Kinetic Typography Madness 🔤", author:"MotionForge Pro", source:"builtin", description:"Kata kunci menjadi objek utama: stagger per kata, rotasi ringan, scale punch dan highlight warna.", layout:"kinetic", transition:"slide", transitionDuration:0.24, textAnimation:"slam", mediaMotion:"kenburns", overlay:0.48, wordsPerPhrase:2, showSubtitles:true, sfx:"click", energy:0.9, decor:"rings", captionStyle:"slam", textCase:"upper" },
+  { id:"camera-shake-extreme", name:"Camera Shake Extreme 📳", author:"MotionForge Pro", source:"builtin", description:"Micro-shake dan punch zoom pada hook, angka, serta momen penting; transisi whip yang rapat.", layout:"story", transition:"whip", transitionDuration:0.2, textAnimation:"pop", mediaMotion:"parallax", overlay:0.36, wordsPerPhrase:2, showSubtitles:true, sfx:"boom", energy:0.98, decor:"bursts", captionStyle:"outline" },
+  { id:"multilayer-chaos", name:"Multilayer Chaos 🌀", author:"MotionForge Pro", source:"builtin", description:"Layer teks, stiker, kartu dan dekor bergerak dengan arah berbeda untuk komposisi maksimalis yang tetap terbaca.", layout:"editorial", transition:"flash", transitionDuration:0.26, textAnimation:"rise", mediaMotion:"float", overlay:0.24, wordsPerPhrase:3, showSubtitles:true, sfx:"whoosh", energy:0.94, decor:"blobs", captionStyle:"glow" }
 ];
 
 /* ------------------------------------------------------------------ */
