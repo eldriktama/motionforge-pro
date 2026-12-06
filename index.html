@@ -140,21 +140,15 @@
         <div class="inline"><span class="mini">Intensitas SFX</span><input type="range" id="sfxVol" min="0" max="1.5" step="0.05" /></div>
         <p class="hint">SFX procedural berlapis mengikuti hook, perubahan scene, angka, daftar, dan momen penting. Musik upload menggantikan musik sintetis otomatis.</p>
 
-        <h3 class="sub">Voice Over dari AI Eksternal</h3>
-        <p class="hint">Alur yang disarankan: salin naskah VO dari Script Studio → buat suara di AI lain (mis. ElevenLabs atau AI voice generator pilihanmu) → upload hasil MP3/WAV ke sini. MotionForge memakai audio tersebut saat preview dan render.</p>
+        <h3 class="sub">Voice Over</h3>
         <div class="vo-actions">
-          <button class="btn secondary small" id="btnCopyVoScript" type="button">⧉ Salin naskah VO</button>
-          <button class="btn ghost small" id="btnDownloadVoScript" type="button">↓ Unduh naskah</button>
+          <button class="btn danger small" id="btnRecord" type="button">● Rekam</button>
+          <label class="btn ghost small upload">Unggah audio<input type="file" id="voFile" accept="audio/*" hidden /></label>
+          <button class="btn ghost small" id="btnVoRemove" type="button" hidden>Lepas</button>
         </div>
-        <div class="vo-actions">
-          <label class="btn primary small upload">⬆ Upload hasil AI Voice Over<input type="file" id="voFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" hidden /></label>
-          <button class="btn ghost small" id="btnVoRemove" type="button" hidden>Lepas VO</button>
-          <button class="btn danger small" id="btnRecord" type="button">● Rekam manual</button>
-        </div>
-        <audio id="voPlayer" class="vo-player" controls preload="metadata" hidden></audio>
         <div class="meter" id="voMeter" hidden><div></div></div>
         <div class="teleprompter" id="teleprompter" hidden></div>
-        <p class="hint" id="voInfo">Belum ada VO. Salin naskah, generate audio di AI eksternal, lalu upload hasilnya di sini.</p>
+        <p class="hint" id="voInfo">Rekam narasi langsung dari mikrofon sambil membaca script, atau unggah file audio.</p>
         <div class="vo-wave" id="voWaveWrap" hidden><canvas id="voWave" height="60"></canvas></div>
         <div class="grid-2" id="voTiming" hidden>
           <div><label for="voOffset">Mulai dari (dtk)</label><input type="number" id="voOffset" min="0" step="0.05" /></div>
