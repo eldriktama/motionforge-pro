@@ -740,7 +740,7 @@ function renderResearch(result) {
   const verification = result.verificationText || "";
   $("researchOutput").innerHTML =
     '<strong>Verified Research Engine · ' + esc(result.model || "Gemini") + '</strong>' +
-    '<p class="hint">Pemeriksaan silang selesai melalui dua tahap pencarian web terpisah. Ini bukan jaminan kebenaran mutlak; periksa klaim yang berstatus satu sumber, bertentangan, atau tidak ditemukan.</p>' +
+    '<p class="hint">Mode cepat: satu putaran Google Search grounding. Tautan sumber ditampilkan, tetapi keberadaan tautan bukan bukti otomatis untuk setiap klaim. Periksa manual angka, tanggal, kutipan, dan klaim penting sebelum publikasi.</p>' +
     '<h4>Penelusuran awal</h4><div class="research-section">' + esc(discovery) + '</div>' +
     (verification ? '<h4>Pemeriksaan silang</h4><div class="research-section">' + esc(verification) + '</div>' : '') +
     (links ? '<hr><strong>Sumber web (' + (result.sources || []).length + ')</strong><div class="research-sources">' + links + '</div>' : '');
