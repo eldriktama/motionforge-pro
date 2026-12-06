@@ -16,7 +16,9 @@
       "wordsPerPhrase": 2,
       "showSubtitles": false,
       "textCase": "upper",
-      "sfx": "click"
+      "sfx": "click",
+      "effectProfile": "manga",
+      "effectIntensity": 0.72
     },
     {
       "id": "documentary-film",
@@ -33,7 +35,9 @@
       "showSubtitles": true,
       "letterbox": false,
       "grain": true,
-      "sfx": "boom"
+      "sfx": "boom",
+      "effectProfile": "cinematic",
+      "effectIntensity": 0.72
     },
     {
       "id": "quote-card",
@@ -48,7 +52,9 @@
       "overlay": 0.65,
       "wordsPerPhrase": 4,
       "showSubtitles": false,
-      "sfx": "whoosh"
+      "sfx": "whoosh",
+      "effectProfile": "dream",
+      "effectIntensity": 0.72
     },
     {
       "id": "product-launch",
@@ -63,7 +69,9 @@
       "overlay": 0.1,
       "wordsPerPhrase": 3,
       "showSubtitles": true,
-      "sfx": "whoosh"
+      "sfx": "whoosh",
+      "effectProfile": "sticker",
+      "effectIntensity": 0.72
     },
     {
       "id": "news-explainer",

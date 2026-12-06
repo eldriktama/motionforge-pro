@@ -1,9 +1,9 @@
-# MotionForge Pro 3.2
+# MotionForge Pro 3.3
 
 
-## MotionForge Pro 3.2 — perubahan produksi
+## MotionForge Pro 3.3 — perubahan produksi
 
-| Modul | Fondasi lama | **Pro 3.2** |
+| Modul | Fondasi lama | **Pro 3.3** |
 |---|---|---|
 | Jenis scene | semua scene sama | **7 jenis**: hook, poin, angka/statistik (menghitung naik), daftar (butir muncul mengikuti narasi), kutipan, foto penuh, penutup/ajakan |
 | Animasi teks | muncul saja | teks muncul dari balik garis (*mask reveal*), pop, slam, blur, typewriter, dan **semua elemen keluar sebelum transisi** |
@@ -161,3 +161,46 @@ CORS membatasi pemanggilan dari browser, tetapi bukan sistem autentikasi dan tid
 
 ## 3.2
 Upload musik lokal, timeline adaptif per tema/skill, dan skill motion baru dengan efek Gen Z.
+
+
+## MotionForge Pro 3.3 — Dynamic Visual FX Engine
+
+Pro 3.3 memperluas mesin render 2D tanpa mengganti fondasi editor 3.2.
+
+- Setiap tema memiliki **FX profile perilaku** yang berbeda: chaos, chrome, sticker, glitch, hyperpop, manga, dream, meme, liquid, dan toy.
+- Skill bawaan dapat memilih `effectProfile` sendiri, sehingga satu tema dapat dipadukan dengan gaya gerak skill yang berbeda.
+- Efek bukan hanya pergantian warna: termasuk scanline/digital tear, manga speed lines dan impact burst, pulse rings/laser, sticker pop, floating bubbles, reaction marks, metallic sheen/ribbons, dan toy bounce.
+- **Topic-aware accents** membaca teks, headline, keywords, image prompt, dan arahan animasi scene untuk menambahkan metafora visual sesuai topik: uang, psikologi, sejarah, sains, teknologi, olahraga, dan hubungan.
+- Efek dirender deterministik terhadap waktu agar preview dan hasil ekspor memakai frame yang sama.
+
+### `effectProfile` untuk skill GitHub
+
+Field opsional yang aman digunakan pada manifest skill:
+
+`effectProfile`: `auto`, `chaos`, `chrome`, `sticker`, `glitch`, `hyperpop`, `manga`, `dream`, `meme`, `liquid`, `toy`, atau `cinematic`.
+
+`effectIntensity`: angka `0` sampai `1` untuk mengatur kepadatan efek. Jika tidak diisi, aplikasi memakai nilai default yang moderat.
+
+Contoh:
+
+```json
+{
+  "id": "comic-impact",
+  "name": "Comic Impact",
+  "layout": "kinetic",
+  "transition": "flash",
+  "transitionDuration": 0.22,
+  "textAnimation": "slam",
+  "mediaMotion": "parallax",
+  "energy": 0.95,
+  "effectProfile": "manga",
+  "effectIntensity": 0.85,
+  "sfx": "boom"
+}
+```
+
+## MotionForge Pro 3.4 — Full 2D Adaptive Animation
+
+Versi 3.4 menambahkan **Full 2D Animation** sebagai perilaku visual default. Pada mode ini, gambar media statis pada scene digantikan oleh adegan vektor animasi Canvas 2D: karakter ber-artikulasi, gesture yang mengikuti jenis scene, prop bergerak yang dipilih dari konteks topik, partikel, dan impact burst. Gaya efek tetap mengikuti tema/skill aktif, sementara objek dan aksi menyesuaikan isi scene.
+
+Project yang perlu mempertahankan tampilan media statis dapat menetapkan `animationMode: "static"` pada data project. Fitur musik, voice-over, caption, timeline, editor, tema, skill, dan ekspor tetap menggunakan pipeline yang sama.
