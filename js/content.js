@@ -245,6 +245,56 @@ const ScriptGenerator = {
 };
 
 
+
+
+/* ------------------------------------------------------------------ */
+/* Deep Research + storyboard pipeline (Gemini Google Search grounding) */
+/* ------------------------------------------------------------------ */
+const DeepResearchEngine = {
+  async run(topic) {
+    if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi. Buka tab API lalu simpan key.");
+    const prompt = `Lakukan DEEP RESEARCH untuk topik: "${topic}". Jawab dalam Bahasa Indonesia dengan struktur: 1) ringkasan eksekutif, 2) konteks dan latar belakang, 3) kronologi/tahapan bila relevan, 4) fakta dan angka penting beserta tanggal/satuan, 5) tokoh/tempat/istilah penting, 6) sebab-akibat, 7) kontroversi atau perbedaan versi, 8) hal yang belum pasti dan perlu kehati-hatian, 9) 8-12 poin fakta terverifikasi untuk naskah video, 10) daftar sumber. Utamakan sumber primer, institusi resmi, jurnal, media kredibel. Jangan mengarang fakta atau URL. Pisahkan fakta, interpretasi, dan hal yang belum pasti. Riset harus cukup detail untuk menyusun video edukatif 60-90 detik.`;
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    let lastErr;
+    for (const model of models) {
+      try {
+        const data = await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`, {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{googleSearch:{}}], generationConfig:{temperature:0.25}})
+        }, 60000);
+        const candidate = data?.candidates?.[0];
+        const text = candidate?.content?.parts?.map(p=>p.text||"").join("\n").trim();
+        if (!text) throw new Error("Gemini tidak mengembalikan hasil riset.");
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources = chunks.map(x=>x.web).filter(x=>x?.uri).map(x=>({title:x.title||x.uri,url:x.uri}));
+        return {text, sources:[...new Map(sources.map(x=>[x.url,x])).values()], model, searched:Boolean(candidate?.groundingMetadata)};
+      } catch(err) { lastErr=err; if ([400,401,403].includes(err.status)) break; }
+    }
+    throw lastErr || new Error("Deep Research gagal dijalankan.");
+  }
+};
+
+const StoryboardDirector = {
+  async generate(topic, research, styleKey, targetSec) {
+    if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi.");
+    const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
+    const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
+    const prompt = `Bertindak sebagai sutradara storyboard video pendek. Topik: ${topic}. Gaya narasi: ${style.label}. Durasi target: ${targetSec || 60} detik. Buat ${count} scene dengan alur hook, konteks, konflik/pertanyaan, penjelasan, payoff, penutup. Gunakan riset berikut sebagai sumber fakta; jangan menambahkan fakta di luar riset. Riset:\n${research.slice(0,18000)}\nBalas JSON valid saja: {"title":"...","scenes":[{"beat":"fungsi dramatik scene","visual":"aksi yang terlihat secara konkret, bukan kata sifat","character_action":"aksi karakter 2D yang bisa dianimasikan","environment":"gerakan/aksi lingkungan","camera":"arah kamera","fx":"efek visual spesifik","sfx":"jenis suara aksi","narration":"narasi Bahasa Indonesia 7-20 kata","headline":"maksimal 4 kata relevan dengan narasi","keywords_en":"2-4 kata visual bahasa Inggris","image_prompt":"prompt referensi art direction tanpa teks"}]}. Setiap scene wajib punya aksi fisik berbeda. Hindari karakter diam, slide presentasi, dekorasi acak, dan tulisan yang tidak berhubungan.`;
+    const models=["gemini-2.5-flash","gemini-2.0-flash"]; let lastErr;
+    for (const model of models) {
+      try {
+        const data=await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.65}})},45000);
+        const raw=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";
+        const obj=JSON.parse(raw.replace(/^```(?:json)?|```$/g,"").trim());
+        if (!Array.isArray(obj.scenes)||obj.scenes.length<4) throw new Error("Storyboard yang dikembalikan terlalu pendek.");
+        return {title:obj.title||topic,scenes:obj.scenes.slice(0,30),model};
+      } catch(err){lastErr=err;if([400,401,403].includes(err.status))break;}
+    }
+    throw lastErr||new Error("Gagal membuat storyboard.");
+  }
+};
+
+
 /* ------------------------------------------------------------------ */
 /* SceneTyper: menentukan jenis tiap scene (hook/point/stat/list/…)    */
 /* ------------------------------------------------------------------ */

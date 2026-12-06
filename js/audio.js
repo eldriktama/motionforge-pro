@@ -312,8 +312,17 @@ const AudioEngine = {
 
   directorSfx(style, scene, index, fallback) {
     const type = scene?.type || "point";
-    const text = `${scene?.text || ""} ${scene?.headline || ""} ${scene?.shot || ""}`.toLowerCase();
+    const text = `${scene?.text || ""} ${scene?.headline || ""} ${scene?.shot || ""} ${scene?.animation || ""} ${scene?.sfxCue || ""}`.toLowerCase();
     const skillId = String(scene?.skillId || fallback || "").toLowerCase();
+    // Scene-aware SFX: storyboard action cues take priority over generic transition sounds.
+    if (/(explosion|ledakan|blast|bom|meledak)/.test(text)) return "boom";
+    if (/(impact|bentur|tabrak|jatuh|crash|punch|pukul|hantam)/.test(text)) return "impact";
+    if (/(footstep|langkah|berjalan|berlari|running)/.test(text)) return "tick";
+    if (/(glitch|digital|error|signal|scanline)/.test(text)) return "digital";
+    if (/(magic|sihir|portal|sparkle|ajaib)/.test(text)) return "riser";
+    if (/(coin|koin|uang|emas|rupiah|angka|statistik)/.test(text) || type === "stat") return "coin";
+    if (/(boing|bounce|melompat|loncat|pegas|kartun)/.test(text)) return "bounce";
+    if (/(pop|muncul|popup|membesar)/.test(text)) return "pop";
     if (style === "rhythm") return type === "hook" ? "kick" : type === "stat" ? "snare" : type === "cta" ? "clap" : "tick";
     if (style === "digital" || /glitch|cyber|digital/.test(skillId)) {
       if (/(error|gagal|salah|warning)/.test(text)) return "error";

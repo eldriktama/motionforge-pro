@@ -255,7 +255,7 @@ function project() {
     subPos: state.subPos,
     subScale: Number(state.subScale) || 1,
     showProgress: state.showProgress,
-    kickerDefault: THEME_KICKER[state.theme] || "",
+    kickerDefault: "", // 4.0: theme labels are metadata only; never inject them into the video
     characterAnimation: state.characterAnimation !== false,
     brand: { name: state.brand.name, cta: state.brand.cta, watermark: state.brand.watermark, logoImg: state.logoImg }
   };
@@ -725,6 +725,111 @@ async function generate() {
     $("btnGenerate").disabled = false;
     saveSoon();
   }
+}
+// 4.0 staged production pipeline: research -> storyboard -> script approval -> audio/assets -> visual preview.
+let researchDossier = null;
+let storyboardDraft = null;
+
+function renderResearch(result) {
+  const links = (result.sources || []).map((src,i) => `<a href="${esc(src.url)}" target="_blank" rel="noopener">${i+1}. ${esc(src.title)}</a>`).join("");
+  $("researchOutput").innerHTML = `<strong>Deep Research · ${esc(result.model)}</strong>\n${esc(result.text)}${links ? `<hr><strong>Sumber web</strong>${links}` : "<hr><em>Catatan: grounding search tidak mengembalikan daftar sumber terstruktur. Verifikasi sumber perlu dilakukan sebelum publikasi.</em>"}`;
+  $("researchOutput").hidden = false;
+}
+function recommendMusic(topic, researchText) {
+  const t = `${topic} ${researchText}`.toLowerCase();
+  let mood = "cinematic documentary ambient instrumental";
+  if (/misteri|kematian|kriminal|rahasia|gelap|tragedi|horror/.test(t)) mood = "dark suspense mystery cinematic";
+  else if (/lucu|komedi|meme|brainrot|viral/.test(t)) mood = "playful quirky upbeat comedy";
+  else if (/sejarah|kerajaan|perang|tokoh|diana|tragedi/.test(t)) mood = "historical epic orchestral documentary";
+  else if (/psikologi|mental|otak|emosi|hubungan/.test(t)) mood = "emotional thoughtful piano ambient";
+  else if (/teknologi|masa depan|ai|sains/.test(t)) mood = "futuristic electronic minimal";
+  const q = encodeURIComponent(mood + " royalty free instrumental");
+  $("musicRecommendation").textContent = `Mood yang disarankan: ${mood}. Pilih track yang durasinya cukup, periksa lisensi, lalu upload ke tab Audio. Rekomendasi ini berdasarkan topik dan bukan pemutaran otomatis.`;
+  $("musicLinks").innerHTML = [
+    ["Free Music Archive",`https://freemusicarchive.org/search/?quicksearch=${q}`],
+    ["Pixabay Music",`https://pixabay.com/music/search/${encodeURIComponent(mood)}/`],
+    ["Incompetech",`https://incompetech.com/music/royalty-free/music.html?genreID=0&s=${q}`],
+    ["ccMixter",`https://ccmixter.org/search?search= ${q}`]
+  ].map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("");
+  $("musicLinks").hidden = false;
+}
+
+$("btnResearch").addEventListener("click", async () => {
+  const topic = $("topic").value.trim(); if (!topic) { $("topic").focus(); return; }
+  $("btnResearch").disabled = true; $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
+  $("researchStatus").textContent = "⏳ Menelusuri sumber dan menyusun dossier riset…"; setStatus("Deep Research berjalan…", "busy");
+  try {
+    researchDossier = await DeepResearchEngine.run(topic); state.topic = topic;
+    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Riset selesai. ${researchDossier.sources.length} sumber web terdeteksi. Periksa isi dan sumber sebelum lanjut.`;
+    $("btnStoryboard").disabled = false; recommendMusic(topic, researchDossier.text); setStatus("Riset selesai · siap membuat storyboard");
+  } catch(err) { $("researchStatus").textContent = `✗ ${err.message}`; setStatus("Deep Research gagal", "error"); }
+  finally { $("btnResearch").disabled = false; }
+});
+
+$("btnStoryboard").addEventListener("click", async () => {
+  if (!researchDossier) return;
+  $("btnStoryboard").disabled = true; $("storyboardStatus").textContent = "⏳ Sutradara AI sedang menyusun urutan adegan…"; setStatus("Menyusun storyboard…", "busy");
+  try {
+    const target = state.autoDur ? 60 : Number(state.manualDur || 60);
+    storyboardDraft = await StoryboardDirector.generate(state.topic, researchDossier.text, state.theme, target);
+    const rows = storyboardDraft.scenes.map((sc,i)=>`${String(i+1).padStart(2,"0")} · ${sc.beat || "Scene"}\nNarasi: ${sc.narration || ""}\nVisual: ${sc.visual || ""}\nAksi karakter: ${sc.character_action || ""}\nLingkungan: ${sc.environment || ""}\nKamera: ${sc.camera || ""}\nFX: ${sc.fx || ""} · SFX: ${sc.sfx || ""}`).join("\n\n");
+    $("storyboardOutput").textContent = rows; $("storyboardOutput").hidden = false;
+    state.scenes = storyboardDraft.scenes.map((sc,i)=>blankScene({
+      type:i===0?"hook":i===storyboardDraft.scenes.length-1?"cta":"point", text:String(sc.narration||""), headline:String(sc.headline||""),
+      keywords:String(sc.keywords_en||""), imagePrompt:String(sc.image_prompt||sc.visual||""), shot:String(sc.camera||"wide"),
+      animation:[sc.character_action,sc.environment,sc.visual,sc.fx].filter(Boolean).join("; "), beat:sc.beat||"", sfxCue:sc.sfx||""
+    }));
+    state.selected=0; syncTimeline(); state.time=0; renderTimeline(); fillInspector(); refreshFullScript(); draw();
+    $("approvedScript").value = state.scenes.map(sc=>sc.text).join("\n\n"); $("btnApplyScript").disabled=false; $("scriptStatus").textContent="Storyboard siap. Edit atau upload script final, lalu tekan Terapkan script.";
+    $("storyboardStatus").textContent=`✓ ${state.scenes.length} scene dibuat oleh ${storyboardDraft.model}. Tema dan skill masih bisa diganti sebelum preview.`;
+    recommendMusic(state.topic,researchDossier.text); setStatus("Storyboard siap · menunggu persetujuan script");
+  } catch(err) { $("storyboardStatus").textContent=`✗ ${err.message}`; setStatus("Storyboard gagal", "error"); }
+  finally { $("btnStoryboard").disabled=false; }
+});
+
+$("scriptUpload").addEventListener("change", async e => {
+  const f=e.target.files?.[0]; e.target.value=""; if(!f)return;
+  if(f.size>2*1024*1024){$("scriptStatus").textContent="File terlalu besar (maksimum 2 MB).";return;}
+  $("approvedScript").value=await f.text(); $("scriptStatus").textContent=`File ${f.name} dimuat. Tekan Terapkan script untuk membagi narasi ke scene.`; $("btnApplyScript").disabled=false;
+});
+$("btnApplyScript").addEventListener("click",()=>{
+  const raw=$("approvedScript").value.trim(); if(!raw||!state.scenes.length){$("scriptStatus").textContent="Buat storyboard dan isi script terlebih dahulu.";return;}
+  let parts=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length<2){const sentences=raw.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[raw];parts=sentences.map(x=>x.trim()).filter(Boolean);}
+  const n=state.scenes.length;
+  if(parts.length!==n){const words=raw.split(/\s+/);const target=Math.ceil(words.length/n);parts=[];for(let i=0;i<words.length;i+=target)parts.push(words.slice(i,i+target).join(" "));}
+  state.scenes.forEach((sc,i)=>{sc.text=parts[i]||"";}); syncTimeline(); refreshFullScript(); renderTimeline(); fillInspector(); draw();
+  $("scriptStatus").textContent=`✓ Script diterapkan ke ${state.scenes.length} scene. Periksa tiap scene di timeline.`; $("btnGenerate").disabled=false; setStatus("Script final diterapkan"); saveSoon();
+});
+
+async function searchSfxAssets() {
+  const q=$("sfxSearchQuery").value.trim(); if(!q)return;
+  if(!ApiKeys.values.freesound){$("sfxSearchStatus").textContent="Masukkan Freesound API key pada tab API, lalu simpan.";return;}
+  $("btnSfxSearch").disabled=true; $("sfxSearchStatus").textContent="Mencari aset SFX di Freesound…";
+  try {
+    const url=`https://freesound.org/apiv2/search/text/?query=${encodeURIComponent(q)}&fields=id,name,username,duration,license,previews,url&page_size=12&sort=score&token=${encodeURIComponent(ApiKeys.values.freesound)}`;
+    const data=await fetchJsonTimeout(url,{},18000); const results=data.results||[];
+    $("sfxResults").innerHTML=results.length?results.map(x=>`<div class="sfx-result"><div class="grow"><strong>${esc(x.name)}</strong><small>${esc(x.username)} · ${Number(x.duration||0).toFixed(1)}s · ${esc((x.license||"").split("/").pop())}</small><audio controls preload="none" src="${esc(x.previews?.["preview-hq-mp3"]||x.previews?.["preview-lq-mp3"]||"")}" style="width:100%;height:30px"></audio></div><a href="${esc(x.url||`https://freesound.org/s/${x.id}/`)}" target="_blank" rel="noopener">Sumber ↗</a></div>`).join(""):"Tidak ada hasil. Coba kata kunci lain.";
+    $("sfxSearchStatus").textContent=`Ditemukan ${results.length} hasil. Preview di sini, lalu buka sumber untuk memeriksa dan mengunduh lisensi/aset.`;
+  } catch(err){$("sfxSearchStatus").textContent=`Pencarian SFX gagal: ${err.message}`;}
+  finally{$("btnSfxSearch").disabled=false;}
+}
+$("btnSfxSearch").addEventListener("click",searchSfxAssets);
+$("sfxSearchQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchSfxAssets();});
+
+async function generate() {
+  if (!state.scenes.length) { $("scriptStatus").textContent="Selesaikan riset, storyboard, dan terapkan script sebelum membuat preview."; return; }
+  if (!$("btnGenerate").disabled && !$("approvedScript").value.trim()) { $("scriptStatus").textContent="Script final belum diisi."; return; }
+  stop(); state.topic=$("topic").value.trim()||state.topic; MediaStore.cache?.clear?.();
+  $("btnGenerate").disabled=true; genStatus("⏳ Menyiapkan visual scene dan aset animasi…"); setStatus("Menyiapkan visual…","busy");
+  try {
+    let next=0,found=0; const work=async()=>{while(next<state.scenes.length){const sc=state.scenes[next++];await searchMediaFor(sc);if(sc.media?.candidates?.length)found++;}};
+    await Promise.all([work(),work(),work()]);
+    state.selected=0; syncTimeline(); renderTimeline(); fillInspector(); draw();
+    genStatus(`✓ Preview siap. Aset visual tersedia untuk ${found}/${state.scenes.length} scene. Periksa animasi, tema, skill, musik, dan SFX sebelum render.`);
+    setStatus(`Preview siap · ${state.scenes.length} scene · ${state.duration.toFixed(1)} dtk`); saveSoon();
+  } catch(err){genStatus(`✗ ${esc(err.message)}`);setStatus("Gagal menyiapkan preview","error");}
+  finally{$("btnGenerate").disabled=false;}
 }
 $("btnGenerate").addEventListener("click", generate);
 if ($("characterAnimation")) $("characterAnimation").addEventListener("change", e => {

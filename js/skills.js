@@ -172,24 +172,31 @@ const SkillRegistry = {
 
   // Cari repo publik bertopik motionforge-skill (GitHub API tanpa login)
   async searchGitHub(query = "") {
-    const q = encodeURIComponent(`topic:${this.GITHUB_TOPIC} ${query}`.trim());
-    let data;
-    try {
-      data = await this.fetchJson(`https://api.github.com/search/repositories?q=${q}&sort=stars&order=desc&per_page=12`);
-    } catch (err) {
-      if (err.status === 403 || err.status === 429) {
-        throw new Error("Batas pencarian GitHub tercapai (±10 per menit tanpa login). Coba lagi sebentar lagi.");
+    // Search the dedicated topic first, then broaden to repositories likely to
+    // publish reusable motion/animation manifests. Only valid JSON manifests
+    // are accepted; repository code is never executed.
+    const terms = [
+      `topic:${this.GITHUB_TOPIC} ${query}`.trim(),
+      `${query} 2d animation motion graphics in:name,description`.trim(),
+      `${query} animation effects transitions visual storytelling in:name,description`.trim()
+    ];
+    const repoMap = new Map();
+    for (const term of terms) {
+      try {
+        const data = await this.fetchJson(`https://api.github.com/search/repositories?q=${encodeURIComponent(term)}&sort=stars&order=desc&per_page=10`);
+        for (const r of (data.items || [])) if (!repoMap.has(r.full_name)) repoMap.set(r.full_name, r);
+      } catch (err) {
+        if (err.status === 403 || err.status === 429) throw new Error("Batas pencarian GitHub tercapai (±10 permintaan per menit tanpa login). Tunggu sebentar lalu coba lagi.");
+        // A failed broad query should not discard valid results from earlier queries.
       }
-      throw new Error("Tidak bisa menghubungi GitHub. Periksa koneksi internet.");
+      if (repoMap.size >= 24) break;
     }
-    const repos = (data.items || []).slice(0, 12);
+    const repos = [...repoMap.values()].slice(0, 24);
     const results = await Promise.all(repos.map(async r => {
       try {
         const skills = await this.loadFromRepo(r.full_name, r.default_branch, r.stargazers_count);
         return skills.map(s => ({ ...s, repoDescription: String(r.description || "").slice(0, 160) }));
-      } catch (_) {
-        return [];
-      }
+      } catch (_) { return []; }
     }));
     return { repoCount: repos.length, skills: results.flat() };
   }
