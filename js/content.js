@@ -250,29 +250,125 @@ const ScriptGenerator = {
 /* ------------------------------------------------------------------ */
 /* Deep Research + storyboard pipeline (Gemini Google Search grounding) */
 /* ------------------------------------------------------------------ */
-const DeepResearchEngine = {
-  async run(topic) {
-    if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi. Buka tab API lalu simpan key.");
-    const prompt = `Lakukan DEEP RESEARCH untuk topik: "${topic}". Jawab dalam Bahasa Indonesia dengan struktur: 1) ringkasan eksekutif, 2) konteks dan latar belakang, 3) kronologi/tahapan bila relevan, 4) fakta dan angka penting beserta tanggal/satuan, 5) tokoh/tempat/istilah penting, 6) sebab-akibat, 7) kontroversi atau perbedaan versi, 8) hal yang belum pasti dan perlu kehati-hatian, 9) 8-12 poin fakta terverifikasi untuk naskah video, 10) daftar sumber. Utamakan sumber primer, institusi resmi, jurnal, media kredibel. Jangan mengarang fakta atau URL. Pisahkan fakta, interpretasi, dan hal yang belum pasti. Riset harus cukup detail untuk menyusun video edukatif 60-90 detik.`;
+const VerifiedResearchEngine = {
+  async groundedSearch(prompt, timeoutMs = 30000) {
     const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
-    let lastErr;
+    let lastErr = null;
     for (const model of models) {
       try {
-        const data = await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`, {
-          method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{googleSearch:{}}], generationConfig:{temperature:0.25}})
-        }, 60000);
+        const data = await fetchJsonTimeout(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + model +
+          ":generateContent?key=" + encodeURIComponent(ApiKeys.values.gemini),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              tools: [{ googleSearch: {} }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 6000 }
+            })
+          },
+          timeoutMs
+        );
         const candidate = data?.candidates?.[0];
-        const text = candidate?.content?.parts?.map(p=>p.text||"").join("\n").trim();
-        if (!text) throw new Error("Gemini tidak mengembalikan hasil riset.");
+        const text = candidate?.content?.parts?.map(p => p.text || "").join("\n").trim();
+        if (!text) throw new Error("Gemini tidak mengembalikan teks riset.");
         const chunks = candidate?.groundingMetadata?.groundingChunks || [];
-        const sources = chunks.map(x=>x.web).filter(x=>x?.uri).map(x=>({title:x.title||x.uri,url:x.uri}));
-        return {text, sources:[...new Map(sources.map(x=>[x.url,x])).values()], model, searched:Boolean(candidate?.groundingMetadata)};
-      } catch(err) { lastErr=err; if ([400,401,403].includes(err.status)) break; }
+        const sources = chunks
+          .map(x => x?.web)
+          .filter(x => x?.uri && /^https?:\/\//i.test(x.uri))
+          .map(x => ({ title: x.title || x.uri, url: x.uri }));
+        return {
+          text,
+          sources: [...new Map(sources.map(x => [x.url, x])).values()],
+          model,
+          grounded: Boolean(candidate?.groundingMetadata && sources.length)
+        };
+      } catch (err) {
+        lastErr = err;
+        if ([400, 401, 403].includes(err.status)) break;
+      }
     }
-    throw lastErr || new Error("Deep Research gagal dijalankan.");
+    throw lastErr || new Error("Pencarian sumber gagal dijalankan.");
+  },
+
+  async run(topic, onProgress = () => {}) {
+    if (!ApiKeys.values.gemini) {
+      throw new Error("Gemini API key belum diisi. Buka tab API lalu simpan key.");
+    }
+    const cleanTopic = String(topic || "").trim();
+    if (!cleanTopic) throw new Error("Topik riset masih kosong.");
+
+    onProgress("⏳ Tahap 1/2 · mencari sumber dan menyusun daftar klaim...");
+    const discoveryPrompt = [
+      "Lakukan penelusuran web berbasis sumber untuk topik: " + JSON.stringify(cleanTopic) + ".",
+      "Jawab dalam Bahasa Indonesia. Targetnya bahan video edukatif 60–90 detik.",
+      "Prioritaskan sumber primer, situs pemerintah/lembaga resmi, publikasi ilmiah, dokumen asli, lalu media kredibel.",
+      "Susun: ringkasan konteks; 6–10 klaim faktual bernomor; tanggal dan angka dengan satuan; tokoh/tempat/istilah; sebab-akibat; perbedaan versi; hal yang belum diketahui.",
+      "Untuk setiap klaim, tulis apa yang diketahui dan batas kepastiannya. Jangan menebak atau mengisi celah informasi.",
+      "Cantumkan judul dan URL sumber yang benar-benar ditemukan melalui pencarian. Jangan membuat URL, kutipan, angka, tanggal, atau nama sumber.",
+      "Bedakan fakta, interpretasi, dan dugaan. Jika bukti tidak ditemukan, tulis TIDAK DITEMUKAN.",
+      "Jangan menyatakan suatu klaim terverifikasi hanya karena muncul di satu halaman.",
+      "Akhiri dengan bagian DAFTAR KLAIM UNTUK PEMERIKSAAN SILANG yang merangkum maksimal 8 klaim spesifik."
+    ].join("\n");
+    const discovery = await this.groundedSearch(discoveryPrompt, 30000);
+    if (!discovery.sources.length) {
+      throw new Error("Google Search tidak mengembalikan sumber yang dapat ditautkan. Riset dihentikan agar tidak menyajikan jawaban tanpa sumber.");
+    }
+
+    onProgress("⏳ Tahap 2/2 · memeriksa ulang klaim dengan pencarian terpisah...");
+    const verificationPrompt = [
+      "Lakukan PEMERIKSAAN SILANG WEB secara independen untuk topik: " + JSON.stringify(cleanTopic) + ".",
+      "Jangan menganggap daftar di bawah benar. Cari sumber web lagi untuk setiap klaim, utamakan sumber primer dan sumber independen.",
+      "Untuk setiap klaim, beri salah satu status: DIDUKUNG LEBIH DARI SATU SUMBER INDEPENDEN, DIDUKUNG SATU SUMBER, BERTENTANGAN, atau TIDAK DITEMUKAN.",
+      "Jelaskan secara singkat bukti yang mendukung/menyangkal, serta tanggal, angka, dan konteks yang perlu diperhatikan.",
+      "Jangan menghitung dua halaman yang menyalin siaran pers atau artikel yang sama sebagai sumber independen.",
+      "Sertakan judul dan URL yang benar-benar ditemukan dalam pencarian ini. Jangan membuat URL atau menyatakan sudah memeriksa halaman yang tidak ditemukan.",
+      "Jika hasil pencarian tidak cukup untuk memastikan klaim, nyatakan belum terverifikasi. Jangan memaksakan kesimpulan.",
+      "KLAIM DARI TAHAP AWAL:\n" + discovery.text.slice(0, 12000)
+    ].join("\n");
+    const verification = await this.groundedSearch(verificationPrompt, 30000);
+    if (!verification.sources.length) {
+      throw new Error("Pemeriksaan silang tidak menghasilkan sumber web. Hasil awal tidak diteruskan ke storyboard agar fakta yang belum diperiksa tidak dianggap aman.");
+    }
+
+    const merged = new Map();
+    for (const src of discovery.sources) {
+      merged.set(src.url, { ...src, stages: ["Penelusuran awal"] });
+    }
+    for (const src of verification.sources) {
+      const old = merged.get(src.url);
+      if (old) old.stages.push("Pemeriksaan silang");
+      else merged.set(src.url, { ...src, stages: ["Pemeriksaan silang"] });
+    }
+    const sources = [...merged.values()];
+    const text = [
+      "HASIL PENELUSURAN AWAL",
+      discovery.text,
+      "",
+      "HASIL PEMERIKSAAN SILANG",
+      verification.text,
+      "",
+      "CATATAN KEAKURATAN",
+      "Pemeriksaan silang menggunakan pencarian web terpisah. Status dukungan di atas adalah hasil penilaian model atas sumber yang ditemukan, bukan jaminan kebenaran mutlak. Klaim yang hanya didukung satu sumber, bertentangan, atau tidak ditemukan harus diperiksa manusia sebelum dipublikasikan."
+    ].join("\n");
+
+    return {
+      text,
+      discoveryText: discovery.text,
+      verificationText: verification.text,
+      sources,
+      model: discovery.model === verification.model
+        ? discovery.model
+        : discovery.model + " + " + verification.model,
+      searched: true,
+      verificationStatus: "cross_checked"
+    };
   }
 };
+
+// Alias kompatibilitas untuk pemanggil lama.
+const DeepResearchEngine = VerifiedResearchEngine;
 
 const StoryboardDirector = {
   async generate(topic, research, styleKey, targetSec) {
