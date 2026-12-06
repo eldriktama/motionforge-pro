@@ -73,6 +73,10 @@ const AssetDB = {
   async get(key) {
     const db = await this.open();
     return new Promise((resolve, reject) => { const req = db.transaction("assets", "readonly").objectStore("assets").get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error); });
+  },
+  async remove(key) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => { const tx = db.transaction("assets", "readwrite"); tx.objectStore("assets").delete(key); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
   }
 };
 
@@ -1022,6 +1026,7 @@ $("btnSkillRepo").addEventListener("click", async () => {
 /* ---------------- Audio & VO ---------------- */
 $("musicOn").addEventListener("change", e => { state.musicOn = e.target.checked; sceneChanged({ timeline: true }); restartIfPlaying(); });
 let musicObjectUrl = null;
+let voObjectUrl = null;
 function updateMusicUi() {
   const has = Boolean(AudioEngine.bgmBuffer);
   $("btnMusicRemove").hidden = !has;
@@ -1055,9 +1060,22 @@ $("sfxStyle").addEventListener("change", e => { state.sfxStyle = e.target.value;
 $("sfxVol").addEventListener("input", e => { state.sfxVol = Number(e.target.value); saveSoon(); });
 $("sfxVol").addEventListener("change", restartIfPlaying);
 
-async function setVoBuffer(buffer, name) {
+async function setVoBuffer(buffer, name, sourceBlob = null) {
+  const previousAssetKey = state.vo.assetKey;
   state.vo.buffer = buffer;
   state.vo.name = name;
+  state.vo.assetKey = sourceBlob && sourceBlob.size
+    ? `vo:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`
+    : previousAssetKey;
+  if (sourceBlob && sourceBlob.size) {
+    await AssetDB.put(state.vo.assetKey, sourceBlob);
+    if (previousAssetKey && previousAssetKey !== state.vo.assetKey) {
+      try { await AssetDB.remove(previousAssetKey); } catch (_) {}
+    }
+    if (voObjectUrl) URL.revokeObjectURL(voObjectUrl);
+    voObjectUrl = URL.createObjectURL(sourceBlob);
+    $("voPlayer").src = voObjectUrl;
+  }
   const an = VoiceOver.analyze(buffer);
   state.vo.segments = an.segments;
   // potong hening di awal otomatis (sisakan 0,15 dtk)
@@ -1066,6 +1084,7 @@ async function setVoBuffer(buffer, name) {
   state.vo.trim = endTrim < buffer.duration - 0.3 ? Number((endTrim - state.vo.offset).toFixed(2)) : 0;
   updateVoUi();
   sceneChanged();
+  saveSoon();
   setStatus(`VO "${name}" · ${voLength().toFixed(1)} dtk · ${an.segments.length} segmen bicara`);
 }
 
@@ -1075,14 +1094,45 @@ function updateVoUi() {
   $("voTiming").hidden = !has;
   $("voSyncWrap").hidden = !has;
   $("voWaveWrap").hidden = !has;
+  $("voPlayer").hidden = !has || !$("voPlayer").src;
   $("voOffset").value = state.vo.offset;
   $("voTrim").value = state.vo.trim;
   $("voSync").checked = state.vo.sync;
   $("duration").disabled = state.autoDur || has;
   $("voInfo").textContent = has
     ? `🎙 ${state.vo.name} — durasi video mengikuti VO (${voLength().toFixed(1)} dtk). Hening di awal & akhir dipotong otomatis.`
-    : "Rekam narasi langsung dari mikrofon sambil membaca script, atau unggah file audio.";
+    : "Belum ada VO. Salin naskah, generate audio di AI eksternal, lalu upload hasilnya di sini.";
   if (has) drawWave();
+}
+
+async function restoreVoAsset() {
+  if (!state.vo.assetKey) {
+    state.vo.buffer = null;
+    state.vo.segments = null;
+    if (voObjectUrl) URL.revokeObjectURL(voObjectUrl);
+    voObjectUrl = null;
+    $("voPlayer").removeAttribute("src");
+    $("voPlayer").load();
+    updateVoUi();
+    return false;
+  }
+  const savedVo = await AssetDB.get(state.vo.assetKey);
+  if (!savedVo || !savedVo.size) {
+    state.vo.buffer = null;
+    state.vo.segments = null;
+    state.vo.assetKey = null;
+    state.vo.name = "";
+    updateVoUi();
+    saveSoon();
+    return false;
+  }
+  state.vo.buffer = await AudioEngine.ensure().decodeAudioData(await savedVo.arrayBuffer());
+  state.vo.segments = VoiceOver.analyze(state.vo.buffer).segments;
+  if (voObjectUrl) URL.revokeObjectURL(voObjectUrl);
+  voObjectUrl = URL.createObjectURL(savedVo);
+  $("voPlayer").src = voObjectUrl;
+  updateVoUi();
+  return true;
 }
 
 function drawWave() {
@@ -1119,16 +1169,24 @@ $("voFile").addEventListener("change", async e => {
   if (!f) return;
   try {
     setStatus("Membaca audio…", "busy");
+    if (f.size > 120 * 1024 * 1024) throw new Error("Ukuran VO melebihi batas 120 MB.");
     const buf = await AudioEngine.ensure().decodeAudioData(await f.arrayBuffer());
-    await setVoBuffer(buf, f.name);
+    await setVoBuffer(buf, f.name, f);
   } catch (err) {
     setStatus(`Audio tidak bisa dibaca: ${err.message}`, "error");
   }
 });
-$("btnVoRemove").addEventListener("click", () => {
+$("btnVoRemove").addEventListener("click", async () => {
   stop();
-  state.vo = { buffer: null, name: "", offset: 0, trim: 0, segments: null, sync: state.vo.sync };
+  const previousVoAssetKey = state.vo.assetKey;
+  state.vo = { buffer: null, name: "", offset: 0, trim: 0, segments: null, sync: state.vo.sync, assetKey: null };
+  if (voObjectUrl) URL.revokeObjectURL(voObjectUrl);
+  voObjectUrl = null;
+  $("voPlayer").removeAttribute("src");
+  $("voPlayer").load();
+  try { if (previousVoAssetKey) await AssetDB.remove(previousVoAssetKey); } catch (_) {}
   updateVoUi();
+  saveSoon();
   sceneChanged();
 });
 ["voOffset", "voTrim"].forEach(id => $(id).addEventListener("change", e => {
@@ -1137,8 +1195,9 @@ $("btnVoRemove").addEventListener("click", () => {
   else state.vo.trim = v;
   updateVoUi();
   sceneChanged();
+  saveSoon();
 }));
-$("voSync").addEventListener("change", e => { state.vo.sync = e.target.checked; sceneChanged(); });
+$("voSync").addEventListener("change", e => { state.vo.sync = e.target.checked; sceneChanged(); saveSoon(); });
 
 let recording = false;
 $("btnRecord").addEventListener("click", async () => {
@@ -1167,7 +1226,7 @@ $("btnRecord").addEventListener("click", async () => {
     try {
       const blob = await VoiceOver.stopRecording();
       const buf = await AudioEngine.ensure().decodeAudioData(await blob.arrayBuffer());
-      await setVoBuffer(buf, "Rekaman mikrofon");
+      await setVoBuffer(buf, "Rekaman mikrofon", blob);
     } catch (err) {
       setStatus(`Rekaman gagal: ${err.message}`, "error");
     }
@@ -1263,6 +1322,12 @@ async function copyTextSafe(value, success) {
   }
 }
 $("btnCopyScript").addEventListener("click", () => copyTextSafe($("fullScript").value || fullScriptText(), "Full script disalin"));
+$("btnCopyVoScript").addEventListener("click", () => copyTextSafe($("fullScript").value || fullScriptText(), "Naskah VO disalin — siap ditempel ke AI voice generator"));
+$("btnDownloadVoScript").addEventListener("click", () => {
+  const text = $("fullScript").value || fullScriptText();
+  if (text.trim()) download(text, `${slug(state.topic)}-naskah-vo.txt`, "text/plain;charset=utf-8");
+  else setStatus("Belum ada naskah VO untuk diunduh", "error");
+});
 $("btnDownloadScript").addEventListener("click", () => {
   const text = $("fullScript").value || fullScriptText();
   if (text.trim()) download(text, `${slug(state.topic)}-voice-over.txt`, "text/plain;charset=utf-8");
@@ -1289,7 +1354,7 @@ async function generateSocialCaptions() {
   try {
     if (!ApiKeys.values.gemini) throw new Error("API key belum diisi");
     const prompt = `Buat caption publikasi berbahasa Indonesia berdasarkan topik dan naskah video berikut. Hasil harus spesifik, menarik, tidak clickbait palsu, tidak mengarang fakta, berbeda sesuai karakter platform. YouTube Shorts: hook + ringkasan + CTA + 3-5 hashtag relevan termasuk #Shorts. Instagram Reels: caption lebih hangat, ajakan simpan/bagikan + 5-8 hashtag. TikTok: singkat, conversational, pertanyaan pemancing komentar + 3-6 hashtag. Jangan menambahkan klaim yang tidak ada di naskah. Balas JSON valid saja dengan key youtube, instagram, tiktok, masing-masing string.\nTOPIK: ${state.topic}\nNASKAH:\n${activeScriptText().slice(0,9000)}`;
-    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+    const models = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"];
     let result = null, lastError = null;
     for (const model of models) {
       try {
@@ -1553,6 +1618,11 @@ async function restore(d) {
   }
   if (!STYLE_PRESETS[state.theme]) state.theme = DEFAULTS.theme;
   state.brand = { ...DEFAULTS.brand, ...(d.brand || {}) };
+  state.vo = {
+    buffer: null, name: String(d.vo?.name || ""), offset: Math.max(0, Number(d.vo?.offset) || 0),
+    trim: Math.max(0, Number(d.vo?.trim) || 0), segments: null,
+    sync: d.vo?.sync !== false, assetKey: d.vo?.assetKey || null
+  };
   state.scenes = await Promise.all((Array.isArray(d.scenes) ? d.scenes : []).map(async s => {
     const sc = blankScene({
       id: s.id || newId(), type: SCENE_TYPES[s.type] ? s.type : "point", text: String(s.text || ""), headline: String(s.headline || ""),
@@ -1615,13 +1685,14 @@ $("importFile").addEventListener("change", async e => {
   try {
     stop();
     await restore(JSON.parse(await f.text()));
+    await restoreVoAsset();
     afterLoad();
     setStatus(`✓ Proyek "${state.topic}" dibuka`);
   } catch (err) {
     setStatus(`File proyek tidak valid: ${err.message}`, "error");
   }
 });
-$("btnReset").addEventListener("click", () => {
+$("btnReset").addEventListener("click", async () => {
   if (!confirm("Reset proyek? Semua scene & pengaturan kembali ke awal (API key & skill terpasang tetap).")) return;
   stop();
   Object.assign(state, structuredClone(DEFAULTS));
@@ -1631,7 +1702,12 @@ $("btnReset").addEventListener("click", () => {
   state.tempSkill = null;
   state.characterReference = "";
   state.characterReferenceKey = "";
-  state.vo = { buffer: null, name: "", offset: 0, trim: 0, segments: null, sync: true };
+  const previousVoAssetKey = state.vo.assetKey;
+  state.vo = { buffer: null, name: "", offset: 0, trim: 0, segments: null, sync: true, assetKey: null };
+  if (voObjectUrl) URL.revokeObjectURL(voObjectUrl);
+  voObjectUrl = null;
+  $("voPlayer").removeAttribute("src"); $("voPlayer").load();
+  try { if (previousVoAssetKey) await AssetDB.remove(previousVoAssetKey); } catch (_) {}
   setLogo("");
   try { localStorage.removeItem(STORE_KEY); } catch (_) {}
   afterLoad();
@@ -1683,6 +1759,8 @@ async function loadCharacterReference() {
       musicObjectUrl = URL.createObjectURL(savedMusic);
     }
   } catch (e) { console.warn("Uploaded music restore failed", e); }
+  try { await restoreVoAsset(); }
+  catch (e) { console.warn("Uploaded VO restore failed", e); state.vo.buffer = null; }
   updateMusicUi();
   updateVoUi();
   if (document.fonts) document.fonts.ready.then(() => { RichText.cache.clear(); requestDraw(); });
