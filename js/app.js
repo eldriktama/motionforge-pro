@@ -731,8 +731,19 @@ let researchDossier = null;
 let storyboardDraft = null;
 
 function renderResearch(result) {
-  const links = (result.sources || []).map((src,i) => `<a href="${esc(src.url)}" target="_blank" rel="noopener">${i+1}. ${esc(src.title)}</a>`).join("");
-  $("researchOutput").innerHTML = `<strong>Deep Research · ${esc(result.model)}</strong>\n${esc(result.text)}${links ? `<hr><strong>Sumber web</strong>${links}` : "<hr><em>Catatan: grounding search tidak mengembalikan daftar sumber terstruktur. Verifikasi sumber perlu dilakukan sebelum publikasi.</em>"}`;
+  const links = (result.sources || []).map((src, i) => {
+    const stage = (src.stages || []).join(" + ");
+    return '<a href="' + esc(src.url) + '" target="_blank" rel="noopener">' +
+      (i + 1) + ". " + esc(src.title) + ' <small>(' + esc(stage) + ')</small></a>';
+  }).join("");
+  const discovery = result.discoveryText || result.text || "";
+  const verification = result.verificationText || "";
+  $("researchOutput").innerHTML =
+    '<strong>Verified Research Engine · ' + esc(result.model || "Gemini") + '</strong>' +
+    '<p class="hint">Pemeriksaan silang selesai melalui dua tahap pencarian web terpisah. Ini bukan jaminan kebenaran mutlak; periksa klaim yang berstatus satu sumber, bertentangan, atau tidak ditemukan.</p>' +
+    '<h4>Penelusuran awal</h4><div class="research-section">' + esc(discovery) + '</div>' +
+    (verification ? '<h4>Pemeriksaan silang</h4><div class="research-section">' + esc(verification) + '</div>' : '') +
+    (links ? '<hr><strong>Sumber web (' + (result.sources || []).length + ')</strong><div class="research-sources">' + links + '</div>' : '');
   $("researchOutput").hidden = false;
 }
 function recommendMusic(topic, researchText) {
@@ -757,12 +768,12 @@ function recommendMusic(topic, researchText) {
 $("btnResearch").addEventListener("click", async () => {
   const topic = $("topic").value.trim(); if (!topic) { $("topic").focus(); return; }
   $("btnResearch").disabled = true; $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
-  $("researchStatus").textContent = "⏳ Menelusuri sumber dan menyusun dossier riset…"; setStatus("Deep Research berjalan…", "busy");
+  $("researchStatus").textContent = "⏳ Menyiapkan riset berbasis sumber dan pemeriksaan silang…"; setStatus("Verified Research berjalan…", "busy");
   try {
-    researchDossier = await DeepResearchEngine.run(topic); state.topic = topic;
-    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Riset selesai. ${researchDossier.sources.length} sumber web terdeteksi. Periksa isi dan sumber sebelum lanjut.`;
+    researchDossier = await VerifiedResearchEngine.run(topic, message => { $("researchStatus").textContent = message; }); state.topic = topic;
+    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Pemeriksaan silang selesai. ${researchDossier.sources.length} sumber web terdeteksi. Tinjau status klaim dan sumber sebelum lanjut.`;
     $("btnStoryboard").disabled = false; recommendMusic(topic, researchDossier.text); setStatus("Riset selesai · siap membuat storyboard");
-  } catch(err) { $("researchStatus").textContent = `✗ ${err.message}`; setStatus("Deep Research gagal", "error"); }
+  } catch(err) { $("researchStatus").textContent = `✗ ${err.message}`; setStatus("Verified Research gagal", "error"); }
   finally { $("btnResearch").disabled = false; }
 });
 
