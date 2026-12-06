@@ -25,38 +25,17 @@ const ApiKeys = {
 
 async function fetchJsonTimeout(url, options = {}, timeoutMs = 9000) {
   const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     if (!res.ok) {
-      let detail = "", apiStatus = "", apiCode = res.status;
-      try {
-        const body = await res.json();
-        detail = body?.error?.message || "";
-        apiStatus = body?.error?.status || "";
-        apiCode = body?.error?.code || res.status;
-      } catch (_) {}
+      let detail = "";
+      try { const body = await res.json(); detail = body?.error?.message || ""; } catch (_) {}
       const err = new Error(detail || `HTTP ${res.status}`);
       err.status = res.status;
-      err.apiStatus = apiStatus;
-      err.apiCode = apiCode;
       throw err;
     }
     return await res.json();
-  } catch (err) {
-    if (err?.name === "AbortError" || controller.signal.aborted) {
-      const timeoutError = new Error(timedOut
-        ? `Gemini tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik. Periksa koneksi internet, lalu coba lagi.`
-        : "Koneksi ke Gemini terputus sebelum respons selesai. Periksa jaringan dan coba lagi.");
-      timeoutError.code = timedOut ? "GEMINI_TIMEOUT" : "GEMINI_ABORTED";
-      timeoutError.cause = err;
-      throw timeoutError;
-    }
-    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -207,7 +186,7 @@ const ScriptGenerator = {
       `Tandai 1 kata terpenting di headline dengan *bintang*, contoh: "Rahasia *tidur* nyenyak".\n` +
       `Balas HANYA JSON: {"title": string, "scenes": [{"type": string, "text": string, "headline": string, "keywords_en": string, "image_prompt": string, "animation": string, "shot": string, "value": string, "items": [string]}]}`;
 
-    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
     let lastErr = null;
     for (const model of models) {
       try {
@@ -274,47 +253,24 @@ const ScriptGenerator = {
 const DeepResearchEngine = {
   async run(topic) {
     if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi. Buka tab API lalu simpan key.");
-    const prompt = `Lakukan DEEP RESEARCH untuk topik: "${topic}". Jawab dalam Bahasa Indonesia dengan struktur: 1) ringkasan eksekutif, 2) konteks dan latar belakang, 3) kronologi/tahapan bila relevan, 4) fakta dan angka penting beserta tanggal/satuan, 5) tokoh/tempat/istilah penting, 6) sebab-akibat, 7) kontroversi atau perbedaan versi, 8) hal yang belum pasti dan perlu kehati-hatian, 9) 8-12 poin fakta untuk naskah video, 10) daftar sumber hanya jika benar-benar tersedia dan dapat diverifikasi. Utamakan sumber primer, institusi resmi, jurnal, media kredibel. Jangan mengarang fakta, kutipan, atau URL. Pisahkan fakta, interpretasi, dan hal yang belum pasti. Riset harus cukup detail untuk menyusun video edukatif 60-90 detik.`;
-    const key = encodeURIComponent(ApiKeys.values.gemini);
-    const call = async (model, grounded) => {
-      const body = {contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:0.25}};
-      if (grounded) body.tools = [{googleSearch:{}}];
-      const data = await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
-      }, 150000);
-      const candidate = data?.candidates?.[0];
-      const resultText = candidate?.content?.parts?.map(p=>p.text||"").join("\n").trim();
-      if (!resultText) throw new Error("Gemini tidak mengembalikan hasil riset.");
-      const chunks = candidate?.groundingMetadata?.groundingChunks || [];
-      const sources = chunks.map(x=>x.web).filter(x=>x?.uri).map(x=>({title:x.title||x.uri,url:x.uri}));
-      return {text:resultText, sources:[...new Map(sources.map(x=>[x.url,x])).values()], model, searched:Boolean(candidate?.groundingMetadata)};
-    };
-
-    // Coba riset bersumber terlebih dahulu. Jika Google Search grounding ditolak
-    // oleh kuota/free tier, lanjutkan dengan model teks biasa agar alur produksi
-    // tidak terkunci. Hasil fallback diberi label jelas, bukan diklaim bersumber.
-    let lastErr = null;
-    for (const model of ["gemini-3.8-flash", "gemini-2.5-flash"]) {
-      try { return await call(model, true); }
-      catch (err) {
-        lastErr = err;
-        if ([400,401,403].includes(err.status)) break;
-        if (err.status === 429 || /quota|resource_exhausted|rate.?limit/i.test(err.message)) break;
-      }
+    const prompt = `Lakukan DEEP RESEARCH untuk topik: "${topic}". Jawab dalam Bahasa Indonesia dengan struktur: 1) ringkasan eksekutif, 2) konteks dan latar belakang, 3) kronologi/tahapan bila relevan, 4) fakta dan angka penting beserta tanggal/satuan, 5) tokoh/tempat/istilah penting, 6) sebab-akibat, 7) kontroversi atau perbedaan versi, 8) hal yang belum pasti dan perlu kehati-hatian, 9) 8-12 poin fakta terverifikasi untuk naskah video, 10) daftar sumber. Utamakan sumber primer, institusi resmi, jurnal, media kredibel. Jangan mengarang fakta atau URL. Pisahkan fakta, interpretasi, dan hal yang belum pasti. Riset harus cukup detail untuk menyusun video edukatif 60-90 detik.`;
+    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    let lastErr;
+    for (const model of models) {
+      try {
+        const data = await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`, {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}], tools:[{googleSearch:{}}], generationConfig:{temperature:0.25}})
+        }, 60000);
+        const candidate = data?.candidates?.[0];
+        const text = candidate?.content?.parts?.map(p=>p.text||"").join("\n").trim();
+        if (!text) throw new Error("Gemini tidak mengembalikan hasil riset.");
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources = chunks.map(x=>x.web).filter(x=>x?.uri).map(x=>({title:x.title||x.uri,url:x.uri}));
+        return {text, sources:[...new Map(sources.map(x=>[x.url,x])).values()], model, searched:Boolean(candidate?.groundingMetadata)};
+      } catch(err) { lastErr=err; if ([400,401,403].includes(err.status)) break; }
     }
-
-    try {
-      const fallback = await call("gemini-3.8-flash", false);
-      fallback.text = "CATATAN MODE RISET: Google Search grounding tidak tersedia karena kuota/billing project API. Berikut sintesis AI tanpa penelusuran web langsung; periksa dan tambahkan sumber primer sebelum publikasi.\n\n" + fallback.text;
-      fallback.warning = "Riset tanpa live web search";
-      fallback.searched = false;
-      return fallback;
-    } catch (fallbackErr) {
-      if (fallbackErr.status === 429 || /quota|resource_exhausted|rate.?limit/i.test(fallbackErr.message)) {
-        throw new Error("Kuota Gemini untuk project ini sudah habis atau belum aktif. API Key valid, tetapi project tidak memberi kuota untuk permintaan ini. Periksa AI Studio > Usage & Billing, pilih project yang benar, dan cek limit model. Jika hanya Google Search grounding yang 0, aktifkan billing atau gunakan mode riset tanpa web search.");
-      }
-      throw fallbackErr || lastErr || new Error("Deep Research gagal dijalankan.");
-    }
+    throw lastErr || new Error("Deep Research gagal dijalankan.");
   }
 };
 
@@ -324,10 +280,10 @@ const StoryboardDirector = {
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
     const prompt = `Bertindak sebagai sutradara storyboard video pendek. Topik: ${topic}. Gaya narasi: ${style.label}. Durasi target: ${targetSec || 60} detik. Buat ${count} scene dengan alur hook, konteks, konflik/pertanyaan, penjelasan, payoff, penutup. Gunakan riset berikut sebagai sumber fakta; jangan menambahkan fakta di luar riset. Riset:\n${research.slice(0,18000)}\nBalas JSON valid saja: {"title":"...","scenes":[{"beat":"fungsi dramatik scene","visual":"aksi yang terlihat secara konkret, bukan kata sifat","character_action":"aksi karakter 2D yang bisa dianimasikan","environment":"gerakan/aksi lingkungan","camera":"arah kamera","fx":"efek visual spesifik","sfx":"jenis suara aksi","narration":"narasi Bahasa Indonesia 7-20 kata","headline":"maksimal 4 kata relevan dengan narasi","keywords_en":"2-4 kata visual bahasa Inggris","image_prompt":"prompt referensi art direction tanpa teks"}]}. Setiap scene wajib punya aksi fisik berbeda. Hindari karakter diam, slide presentasi, dekorasi acak, dan tulisan yang tidak berhubungan.`;
-    const models=["gemini-3.8-flash","gemini-2.5-flash"]; let lastErr;
+    const models=["gemini-3.5-flash-lite","gemini-3.8-flash"]; let lastErr;
     for (const model of models) {
       try {
-        const data=await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.65}})},120000);
+        const data=await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.65}})},45000);
         const raw=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";
         const obj=JSON.parse(raw.replace(/^```(?:json)?|```$/g,"").trim());
         if (!Array.isArray(obj.scenes)||obj.scenes.length<4) throw new Error("Storyboard yang dikembalikan terlalu pendek.");
