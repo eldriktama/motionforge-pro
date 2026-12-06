@@ -1,10 +1,9 @@
-# MotionForge Pro 3.0
+# MotionForge Pro 3.2
 
-Studio produksi video AI-assisted berbasis browser. Gemini menyusun storyboard dan menghasilkan ilustrasi, mesin Canvas menganimasikan komposisi serta karakter vektor 2D, Lyria dapat membuat musik, dan hasilnya diekspor ke MP4. GitHub Pages cukup untuk hosting frontend, tetapi backend proxy direkomendasikan untuk melindungi API key pada deployment publik.
 
-## MotionForge Pro 3.0 — perubahan produksi
+## MotionForge Pro 3.2 — perubahan produksi
 
-| Modul | Fondasi lama | **Pro 3.0** |
+| Modul | Fondasi lama | **Pro 3.2** |
 |---|---|---|
 | Jenis scene | semua scene sama | **7 jenis**: hook, poin, angka/statistik (menghitung naik), daftar (butir muncul mengikuti narasi), kutipan, foto penuh, penutup/ajakan |
 | Animasi teks | muncul saja | teks muncul dari balik garis (*mask reveal*), pop, slam, blur, typewriter, dan **semua elemen keluar sebelum transisi** |
@@ -105,7 +104,6 @@ Skill adalah file JSON yang hanya berisi data, tanpa kode, jadi aman diambil dar
 
 - Mode AI memerlukan Gemini API key dan akses model yang sesuai. Tanpa key, generate AI akan dihentikan dengan pesan yang jelas.
 - Gambar yang memblokir akses lintas situs (CORS) otomatis dilewati.
-- Gambar FLUX dan musik Lyria disimpan di IndexedDB browser untuk pemulihan pada perangkat/browser yang sama. File proyek JSON yang dipindahkan ke perangkat lain belum menyertakan binary aset; aset perlu digenerate/diunggah ulang.
 - Audio MP4 memakai AAC bila browser mendukung. Di sebagian browser (mis. Chromium di Linux), audio memakai Opus. File tetap bisa diputar di browser dan VLC.
 - Penyelarasan VO bekerja paling baik bila ada jeda singkat di antara kalimat saat membaca.
 
@@ -118,7 +116,6 @@ Skill adalah file JSON yang hanya berisi data, tanpa kode, jadi aman diambil dar
 
 - **Social Caption Studio**: naskah voice-over lengkap dengan Copy Full Script / TXT, serta caption YouTube Shorts, Instagram Reels, dan TikTok. Caption memakai Gemini jika API key aktif; tersedia fallback lokal jika API tidak tersedia.
 - **SFX Director**: preset Cinematic, Playful 2D, Digital, dan Minimal; intensitas SFX dapat diatur. Efek scene memakai layered impact, riser, whoosh, digital blip, bounce, pop, tick, dan ding.
-- **Lyria Music**: tombol generate musik instrumental melalui Gemini API Interactions API (`lyria-3.5`), preview lewat audio engine, dan download MP3. Ketersediaan model, kuota, dan biaya mengikuti akun Google AI Studio.
 - **AI diagnostics**: tombol Test Gemini Text dan Test FLUX Image menguji layanan teks dan gambar secara terpisah.
 - **Image generation**: memakai Cloudflare Workers AI dengan FLUX.1 Schnell melalui Worker proxy. Model ini tidak menerima character-reference image; konsistensi visual dibantu oleh prompt per scene.
 - **Story density**: target scene sekitar satu scene setiap 2,8 detik (dibatasi 5–30 scene) agar video pendek memiliki lebih banyak perubahan visual.
@@ -127,7 +124,6 @@ Skill adalah file JSON yang hanya berisi data, tanpa kode, jadi aman diambil dar
 
 - Karakter yang ditambahkan engine adalah rig vektor prosedural 2D (walk cycle, gerak tangan, ekspresi, blink), bukan hasil AI video/frame-by-frame. Karakter ini generik dan belum otomatis menjadi tokoh spesifik yang sama persis dengan karakter pada gambar latar.
 - FLUX Schnell tidak menerima character-reference image; konsistensi visual antar-shot dibantu lewat prompt dan tidak dijamin.
-- Lyria 3.5 memerlukan akses model/kuota tersendiri; tidak otomatis gratis karena pengguna memiliki Gemini API key. Penggunaan langsung dari browser juga mengekspos API key, sehingga backend proxy diperlukan untuk deployment publik.
 - Aset tersimpan di IndexedDB browser yang sama; ekspor JSON lintas perangkat belum membundel binary image/audio.
 
 ## Generator gambar gratis: Cloudflare Workers AI + FLUX.1 Schnell
@@ -162,3 +158,6 @@ CORS membatasi pemanggilan dari browser, tetapi bukan sistem autentikasi dan tid
 - Prompt diberi arahan portrait/landscape/square sesuai proyek. Model FLUX.1 Schnell pada Workers AI saat ini menerima prompt dan jumlah langkah; ukuran/aspect ratio output tidak dapat dipaksa melalui parameter model ini, sehingga gambar dapat perlu di-crop oleh komposisi editor.
 - Kuota Workers AI mengikuti akun dan batas harian Cloudflare; saat kuota habis, request akan gagal sampai kuota reset atau limit berubah.
 - Gemini API key tetap diperlukan untuk fitur teks AI. URL Worker bukan API token.
+
+## 3.2
+Upload musik lokal, timeline adaptif per tema/skill, dan skill motion baru dengan efek Gen Z.

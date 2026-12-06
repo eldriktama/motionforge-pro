@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MotionForge Pro 3.0</title>
+  <title>MotionForge Pro 3.2</title>
   <meta name="description" content="Ubah topik menjadi video motion graphic pendek langsung di browser." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,8 +15,8 @@
     <div class="brand">
       <div class="logo"><span></span></div>
       <div>
-        <h1>MotionForge <em>Pro 3.0</em></h1>
-        <p>AI storyboard → Gemini visuals → animated motion studio</p>
+        <h1>MotionForge <em>Pro 3.2</em></h1>
+        <p>AI storyboard → FLUX visuals → dynamic motion studio</p>
       </div>
     </div>
     <div class="top-actions">
@@ -95,13 +95,12 @@
       <section class="pane" data-pane="audio">
         <h3 class="sub">Musik latar</h3>
         <label class="check spaced"><input type="checkbox" id="musicOn" /> Musik otomatis sesuai tema</label>
-        <label for="lyriaPrompt">Prompt musik AI (Lyria)</label>
-        <textarea id="lyriaPrompt" rows="3" placeholder="Instrumental cinematic orchestral, emotional piano intro, rising strings, powerful but subtle climax, no vocals..."></textarea>
-        <div class="inline">
-          <button class="btn secondary small" id="btnLyriaGenerate" type="button">♫ Generate Music with Lyria</button>
-          <button class="btn ghost small" id="btnLyriaDownload" type="button" hidden>Download Track</button>
+        <label>Musik latar sendiri</label>
+        <div class="inline music-upload-row">
+          <label class="btn secondary small upload">⬆ Upload musik<input type="file" id="musicFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" hidden /></label>
+          <button class="btn ghost small" id="btnMusicRemove" type="button" hidden>Hapus musik</button>
         </div>
-        <p class="hint" id="lyriaStatus">Lyria 3.5 melalui Interactions API. Akses model dan kuota/billing Lyria terpisah; model ini tidak otomatis tersedia di free tier.</p>
+        <p class="hint" id="musicStatus">Upload MP3, WAV, M4A atau OGG dari HP. Musik tersimpan lokal di browser dan dipakai saat preview maupun render. Musik upload menggantikan musik otomatis.</p>
         <div class="inline"><span class="mini">Volume</span><input type="range" id="musicVol" min="0" max="1" step="0.05" /></div>
         <label class="check spaced"><input type="checkbox" id="sfxOn" /> Efek suara otomatis</label>
         <label for="sfxStyle">Gaya SFX Director</label>
@@ -112,7 +111,7 @@
           <option value="minimal">Minimal & Clean</option>
         </select>
         <div class="inline"><span class="mini">Intensitas SFX</span><input type="range" id="sfxVol" min="0" max="1.5" step="0.05" /></div>
-        <p class="hint">SFX procedural berlapis (bukan audio AI): mengikuti hook, perubahan scene, angka, daftar, dan momen penting. Volume terpisah dari musik dan VO. Musik AI dibuat terpisah melalui Lyria.</p>
+        <p class="hint">SFX procedural berlapis mengikuti hook, perubahan scene, angka, daftar, dan momen penting. Musik upload menggantikan musik sintetis otomatis.</p>
 
         <h3 class="sub">Voice Over</h3>
         <div class="vo-actions">
@@ -314,7 +313,7 @@
     </aside>
   </main>
 
-  <footer class="footer">MotionForge Pro 3.0 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
+  <footer class="footer">MotionForge Pro 3.2 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
 
   <script src="vendor/mp4-muxer.js"></script>
   <script src="js/data.js"></script>
