@@ -1294,9 +1294,8 @@ async function generateSocialCaptions() {
   try {
     if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini terlebih dahulu.");
     const prompt = `Buat caption publikasi Bahasa Indonesia berdasarkan topik dan naskah video. Jangan clickbait palsu atau menambah fakta baru. YouTube Shorts: hook, ringkasan, CTA, 3–5 hashtag termasuk #Shorts. Instagram Reels: hangat, ajakan simpan/bagikan, 5–8 hashtag. TikTok: singkat, conversational, pertanyaan pemancing komentar, 3–6 hashtag. Balas JSON dengan key youtube, instagram, tiktok, masing-masing string.\nTOPIK: ${state.topic}\nNASKAH:\n${activeScriptText().slice(0,9000)}`;
-    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.75, maxTokens: 2200, timeoutMs: 45000 });
-    const result = AITextRouter.parseJSON(response.text);
-    if (!result?.youtube || !result?.instagram || !result?.tiktok) throw new Error("Format caption dari OpenRouter tidak lengkap.");
+    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.75, maxTokens: 2200, timeoutMs: 45000, validate: result => { if (!result?.youtube || !result?.instagram || !result?.tiktok) throw new Error("Format caption tidak lengkap."); } });
+    const result = response.json;
     $("captionYoutube").value = result.youtube;
     $("captionInstagram").value = result.instagram;
     $("captionTiktok").value = result.tiktok;
