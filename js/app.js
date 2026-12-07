@@ -625,7 +625,7 @@ function genStatus(html) { $("genStatus").innerHTML = html; }
 
 async function searchMediaFor(sc, query) {
   const orient = orientation();
-  const shotPrompt = [sc.imagePrompt, sc.shot ? `Camera shot: ${sc.shot}.` : "", sc.animation ? `Character action: ${sc.animation}.` : ""].filter(Boolean).join(" ");
+  const shotPrompt = [sc.imagePrompt, sc.shot ? `Camera shot: ${sc.shot}.` : "", $("preferVideo").checked && sc.animation ? `Action context: ${sc.animation}.` : ""].filter(Boolean).join(" ");
   const queries = query ? [query] : [shotPrompt, sc.keywords, state.topicKeywords, TextUtil.keywordsEN(sc.text, 2)].filter(Boolean);
   sc.media = sc.media || { candidates: [], index: 0, query: "" };
   sc.media.searching = true;
