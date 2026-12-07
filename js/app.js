@@ -1314,7 +1314,7 @@ document.querySelectorAll("[data-copy-caption]").forEach(btn => btn.addEventList
 refreshFullScript();
 
 
-/* ---------------- Gemini API diagnostics ---------------- */
+/* ---------------- OpenRouter API diagnostics ---------------- */
 $("btnTestOpenRouter").addEventListener("click", async () => {
   const key = $("keyOpenRouter").value.trim();
   if (!key) { $("keyStatus").textContent = "Masukkan OpenRouter API key terlebih dahulu."; return; }
