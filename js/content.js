@@ -154,7 +154,7 @@ const AITextRouter = {
     if (String(ApiKeys.values.gemini || "").trim()) {
       try {
         const result = await GeminiAPI.chat(prompt, options);
-        return { ...result, provider: "Gemini", providerLabel: `Gemini · ${result.model}`, fallbackUsed: true };
+        return { ...result, provider: "Gemini", providerLabel: `Gemini · ${result.model}`, fallbackUsed: !!String(ApiKeys.values.openrouter || "").trim() };
       } catch (error) {
         failures.push(`Gemini: ${error?.message || error}`);
         console.error("Gemini fallback juga gagal.", error);
@@ -187,7 +187,7 @@ const AITextRouter = {
           ...result,
           provider: provider.name,
           providerLabel: `${provider.name} · ${result.model}`,
-          fallbackUsed: provider.name === "Gemini",
+          fallbackUsed: provider.name === "Gemini" && !!String(ApiKeys.values.openrouter || "").trim(),
           json: parsed
         };
       } catch (error) {
