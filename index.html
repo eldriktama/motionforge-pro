@@ -209,10 +209,13 @@
       </section>
 
       <section class="pane" data-pane="api">
-        <p class="hint">OpenRouter digunakan untuk storyboard, script, dan caption. Model awal: openrouter/free (router model gratis yang tersedia). Gambar AI tetap dibuat melalui Cloudflare Workers AI · FLUX.1 Schnell.</p>
+        <p class="hint">OpenRouter adalah AI utama untuk storyboard, script, dan caption. Jika gagal, Gemini otomatis menjadi cadangan. FLUX Image tetap berjalan terpisah melalui Cloudflare Workers AI.</p>
         <label for="keyOpenRouter">OpenRouter API key <span class="tag">AI teks</span></label>
         <input type="password" id="keyOpenRouter" placeholder="sk-or-v1-…" autocomplete="off" />
         <p class="hint">Buat key di <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter API Keys</a>. Penggunaan model gratis memiliki rate limit dan ketersediaannya dapat berubah. Key disimpan lokal di browser, bukan di GitHub.</p>
+        <label for="keyGemini">Gemini API key <span class="tag">AI cadangan otomatis</span></label>
+        <input type="password" id="keyGemini" placeholder="AIza…" autocomplete="off" />
+        <p class="hint">Buat key di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Model cadangan: gemini-3.5-flash-lite. Key disimpan lokal di browser.</p>
         <label for="keyCloudflareWorker">Cloudflare Worker URL <span class="tag">generator gambar</span></label>
         <input type="url" id="keyCloudflareWorker" placeholder="https://motionforge-image.username.workers.dev" autocomplete="url" />
         <p class="hint">Tempel URL Worker yang sudah di-deploy. Jangan tempel API token Cloudflare di sini.</p>
@@ -226,6 +229,7 @@
         <div class="inline" style="margin-top:12px">
           <button class="btn secondary small" id="btnSaveKeys" type="button">Simpan kunci</button>
           <button class="btn ghost small" id="btnTestOpenRouter" type="button">Test OpenRouter</button>
+          <button class="btn ghost small" id="btnTestGemini" type="button">Test Gemini Cadangan</button>
           <button class="btn ghost small" id="btnTestCloudflareImage" type="button">Test FLUX Image</button>
         </div>
         <p class="hint" id="keyStatus"></p>
@@ -339,13 +343,13 @@
   <footer class="footer">MotionForge Pro 4.0 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
 
   <script src="vendor/mp4-muxer.js"></script>
-  <script src="js/data.js?v=20261207-openrouter2"></script>
-  <script src="js/skills.js?v=20261207-openrouter2"></script>
-  <script src="js/content.js?v=20261207-openrouter2"></script>
-  <script src="js/audio.js?v=20261207-openrouter2"></script>
-  <script src="js/engine.js?v=20261207-openrouter2"></script>
-  <script src="js/vo.js?v=20261207-openrouter2"></script>
-  <script src="js/export.js?v=20261207-openrouter2"></script>
-  <script src="js/app.js?v=20261207-openrouter2"></script>
+  <script src="js/data.js?v=20261207-ai-fallback1"></script>
+  <script src="js/skills.js?v=20261207-ai-fallback1"></script>
+  <script src="js/content.js?v=20261207-ai-fallback1"></script>
+  <script src="js/audio.js?v=20261207-ai-fallback1"></script>
+  <script src="js/engine.js?v=20261207-ai-fallback1"></script>
+  <script src="js/vo.js?v=20261207-ai-fallback1"></script>
+  <script src="js/export.js?v=20261207-ai-fallback1"></script>
+  <script src="js/app.js?v=20261207-ai-fallback1"></script>
 </body>
 </html>
