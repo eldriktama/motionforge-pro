@@ -391,12 +391,12 @@ const SceneTyper = {
       if (out.type === "list") {
         out.items = (sc.items && sc.items.length >= 2) ? sc.items : (this.splitList(sc.text) || []);
         if (out.items.length < 2) out.type = "point";
-        else if (sc.source !== "gemini") {
+        else if (sc.source !== "openrouter") {
           const lead = this.listLead(sc.text);
           if (lead) out.headline = TextUtil.headline(lead, 4) || lead;
         }
       }
-      if (out.type === "cta" && TextUtil.words(sc.text).length <= 7 && sc.source !== "gemini") {
+      if (out.type === "cta" && TextUtil.words(sc.text).length <= 7 && sc.source !== "openrouter") {
         out.headline = sc.text.replace(/^(dan|lalu)\s+/i, "").replace(/[.!]+$/, "");
         out.headline = out.headline.charAt(0).toUpperCase() + out.headline.slice(1);
       }
