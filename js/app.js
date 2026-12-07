@@ -1215,16 +1215,16 @@ $("btnLogoRemove").addEventListener("click", () => { setLogo(""); saveSoon(); })
 
 /* ---------------- API ---------------- */
 function fillKeys() {
-  $("keyGemini").value = ApiKeys.values.gemini;
+  $("keyOpenRouter").value = ApiKeys.values.openrouter || "";
   $("keyCloudflareWorker").value = ApiKeys.values.cloudflareWorker || "";
   $("keyPexels").value = ApiKeys.values.pexels;
   $("keyPixabay").value = ApiKeys.values.pixabay;
   $("keyFreesound").value = ApiKeys.values.freesound;
   const on = Object.entries(ApiKeys.values).filter(([, v]) => v).map(([k]) => k);
-  $("keyStatus").textContent = `Gemini ${ApiKeys.values.gemini ? "tersimpan" : "belum diisi"} untuk teks · Cloudflare Worker ${ApiKeys.values.cloudflareWorker ? "URL tersimpan" : "belum dikonfigurasi"} untuk gambar. ${on.length ? `Key tersimpan: ${on.join(", ")}.` : ""}`;
+  $("keyStatus").textContent = `OpenRouter ${ApiKeys.values.openrouter ? "tersimpan" : "belum diisi"} untuk AI teks · Cloudflare Worker ${ApiKeys.values.cloudflareWorker ? "URL tersimpan" : "belum dikonfigurasi"} untuk gambar. ${on.length ? `Konfigurasi tersimpan: ${on.join(", ")}.` : ""}`;
 }
 $("btnSaveKeys").addEventListener("click", () => {
-  ApiKeys.values.gemini = $("keyGemini").value.trim();
+  ApiKeys.values.openrouter = $("keyOpenRouter").value.trim();
   ApiKeys.values.cloudflareWorker = $("keyCloudflareWorker").value.trim();
   ApiKeys.values.pexels = $("keyPexels").value.trim();
   ApiKeys.values.pixabay = $("keyPixabay").value.trim();
@@ -1287,39 +1287,23 @@ async function generateSocialCaptions() {
   if (!state.scenes.length) { $("captionStatus").textContent = "Buat video terlebih dahulu agar caption sesuai dengan narasi."; return; }
   const btn = $("btnGenerateCaptions");
   btn.disabled = true;
-  $("captionStatus").textContent = ApiKeys.values.gemini ? "Gemini sedang menyusun caption untuk 3 platform…" : "Menyusun caption lokal dari topik dan narasi…";
+  $("captionStatus").textContent = ApiKeys.values.openrouter ? "OpenRouter sedang menyusun caption untuk 3 platform…" : "Menyusun caption lokal dari topik dan narasi…";
   const fallback = captionFallbacks();
   try {
-    if (!ApiKeys.values.gemini) throw new Error("API key belum diisi");
-    const prompt = `Buat caption publikasi berbahasa Indonesia berdasarkan topik dan naskah video berikut. Hasil harus spesifik, menarik, tidak clickbait palsu, tidak mengarang fakta, berbeda sesuai karakter platform. YouTube Shorts: hook + ringkasan + CTA + 3-5 hashtag relevan termasuk #Shorts. Instagram Reels: caption lebih hangat, ajakan simpan/bagikan + 5-8 hashtag. TikTok: singkat, conversational, pertanyaan pemancing komentar + 3-6 hashtag. Jangan menambahkan klaim yang tidak ada di naskah. Balas JSON valid saja dengan key youtube, instagram, tiktok, masing-masing string.\nTOPIK: ${state.topic}\nNASKAH:\n${activeScriptText().slice(0,9000)}`;
-    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
-    let result = null, lastError = null;
-    for (const model of models) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`, {
-          method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.8}})
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-        const raw = data.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("") || "";
-        result = JSON.parse(raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));
-        if (result?.youtube && result?.instagram && result?.tiktok) break;
-        result = null;
-      } catch (err) { lastError = err; }
-    }
-    if (!result) throw lastError || new Error("Format respons Gemini tidak valid");
+    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi");
+    const prompt = `Buat caption publikasi Bahasa Indonesia berdasarkan topik dan naskah video. Jangan clickbait palsu atau menambah fakta baru. YouTube Shorts: hook, ringkasan, CTA, 3–5 hashtag termasuk #Shorts. Instagram Reels: hangat, ajakan simpan/bagikan, 5–8 hashtag. TikTok: singkat, conversational, pertanyaan pemancing komentar, 3–6 hashtag. Balas JSON dengan key youtube, instagram, tiktok, masing-masing string.\nTOPIK: ${state.topic}\nNASKAH:\n${activeScriptText().slice(0,9000)}`;
+    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.75, maxTokens: 2200, timeoutMs: 45000 });
+    const result = OpenRouterAPI.parseJSON(response.text);
+    if (!result?.youtube || !result?.instagram || !result?.tiktok) throw new Error("Format caption dari OpenRouter tidak lengkap.");
     $("captionYoutube").value = result.youtube;
     $("captionInstagram").value = result.instagram;
     $("captionTiktok").value = result.tiktok;
-    $("captionStatus").textContent = "✓ Caption berhasil dibuat oleh Gemini. Periksa kembali sebelum dipublikasikan.";
+    $("captionStatus").textContent = `✓ Caption dibuat melalui OpenRouter · ${response.model}.`;
   } catch (err) {
     $("captionYoutube").value = fallback.youtube;
     $("captionInstagram").value = fallback.instagram;
     $("captionTiktok").value = fallback.tiktok;
-    $("captionStatus").textContent = ApiKeys.values.gemini
-      ? `Gemini gagal (${err.message}). Caption cadangan lokal dibuat; periksa koneksi/API key.`
-      : "Caption lokal dibuat. Tambahkan Gemini API key untuk versi AI yang lebih kontekstual.";
+    $("captionStatus").textContent = `OpenRouter tidak tersedia; caption lokal digunakan. ${err.message}`;
   } finally { btn.disabled = false; }
 }
 $("btnGenerateCaptions").addEventListener("click", generateSocialCaptions);
@@ -1331,32 +1315,34 @@ refreshFullScript();
 
 
 /* ---------------- Gemini API diagnostics ---------------- */
-$("btnTestGemini").addEventListener("click", async () => {
-  const key = $("keyGemini").value.trim();
-  if (!key) { $("keyStatus").textContent = "Masukkan Gemini API key terlebih dahulu."; return; }
-  const btn = $("btnTestGemini"); btn.disabled = true;
-  $("keyStatus").textContent = "Menguji akses model teks Gemini…";
-  const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
-  let lastError = null, passed = "";
+$("btnTestOpenRouter").addEventListener("click", async () => {
+  const key = $("keyOpenRouter").value.trim();
+  if (!key) { $("keyStatus").textContent = "Masukkan OpenRouter API key terlebih dahulu."; return; }
+  const btn = $("btnTestOpenRouter"); btn.disabled = true;
+  $("keyStatus").textContent = "Menguji OpenRouter · openrouter/free…";
   try {
-    for (const model of models) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-          method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({contents:[{role:"user",parts:[{text:"Reply with exactly: MOTIONFORGE_OK"}]}],generationConfig:{maxOutputTokens:24}})
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-        const reply = data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("") || "";
-        if (!reply) throw new Error("Respons model kosong.");
-        passed = model; break;
-      } catch (err) { lastError = err; if (err.status === 401 || err.status === 403) break; }
-    }
-    if (!passed) throw lastError || new Error("Tidak ada model teks yang dapat diakses.");
-    ApiKeys.values.gemini = key; ApiKeys.save(); MediaSearch.cache.clear();
-    $("keyStatus").textContent = `✓ Gemini teks aktif · ${passed}. Selanjutnya uji generate gambar melalui Cloudflare FLUX.`;
+    const response = await fetchJsonTimeout("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + key,
+        "Content-Type": "application/json",
+        "HTTP-Referer": location.origin,
+        "X-OpenRouter-Title": "MotionForge Pro"
+      },
+      body: JSON.stringify({
+        model: "openrouter/free",
+        messages: [{ role: "user", content: "Reply with exactly: MOTIONFORGE_OPENROUTER_OK" }],
+        max_tokens: 32,
+        temperature: 0
+      })
+    }, 45000);
+    const reply = response?.choices?.[0]?.message?.content;
+    if (!reply) throw new Error("Respons model kosong.");
+    ApiKeys.values.openrouter = key;
+    ApiKeys.save();
+    $("keyStatus").textContent = `✓ OpenRouter aktif · model terpilih: ${response.model || "openrouter/free"}. Key tersimpan di perangkat ini.`;
   } catch (err) {
-    $("keyStatus").textContent = `✗ Gemini gagal: ${err.message}. Cek API key, project, billing/kuota, model access, dan API restrictions.`;
+    $("keyStatus").textContent = `✗ OpenRouter gagal: ${err.message}. Periksa key, saldo/kredit, dan batas model gratis.`;
   } finally { btn.disabled = false; }
 });
 
