@@ -196,7 +196,7 @@ const ScriptGenerator = {
       `Tandai 1 kata terpenting di headline dengan *bintang*, contoh: "Rahasia *tidur* nyenyak".\n` +
       `Balas HANYA JSON: {"title": string, "scenes": [{"type": string, "text": string, "headline": string, "keywords_en": string, "image_prompt": string, "animation": string, "shot": string, "value": string, "items": [string]}]}`;
 
-    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
     let lastErr = null;
     for (const model of models) {
       try {
