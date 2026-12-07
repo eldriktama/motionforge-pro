@@ -23,7 +23,7 @@ The fallback currently uses `gemini-3.5-flash-lite` through the Gemini Developer
 
 ## Cloudflare FLUX Worker
 
-Deploy `cloudflare-worker/worker.js` with the included `wrangler.toml`. Confirm the Workers AI binding is named `AI` and that `ALLOWED_ORIGIN` matches the exact GitHub Pages origin. Paste the deployed Worker URL into MotionForge's API tab.
+Deploy `cloudflare-worker/worker.js` as a Cloudflare Worker (for example, by pasting the file into the Cloudflare dashboard editor). Add a Workers AI binding named `AI`, set the `ALLOWED_ORIGIN` environment variable to the exact GitHub Pages origin, deploy the Worker, and paste its URL into MotionForge's API tab. This repository does not currently include a `wrangler.toml` file.
 
 ## Audio notes
 
