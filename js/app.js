@@ -1359,8 +1359,23 @@ $("btnTestOpenRouter").addEventListener("click", async () => {
   } catch (err) {
     const status = err?.status ? ` (HTTP ${err.status})` : "";
     const detail = String(err?.message || "Kesalahan tidak diketahui").slice(0, 500);
-    $("keyStatus").textContent = `✗ OpenRouter gagal${status}: ${detail}`;
+    $("keyStatus").textContent = `✗ OpenRouter gagal${status}: ${detail}${ApiKeys.values.gemini ? " Gemini cadangan tersimpan; proses storyboard akan mencoba Gemini otomatis." : " Tambahkan Gemini API key agar tersedia cadangan otomatis."}`;
     console.error("OpenRouter connection test failed:", err);
+  } finally { btn.disabled = false; }
+});
+
+$("btnTestAIRouter").addEventListener("click", async () => {
+  const btn = $("btnTestAIRouter"); btn.disabled = true;
+  $("keyStatus").textContent = "Menguji jalur AI utama → Gemini cadangan…";
+  try {
+    const result = await AITextRouter.chat(
+      "Reply with exactly: MOTIONFORGE_AI_ROUTER_OK",
+      { temperature: 0, maxTokens: 40, timeoutMs: 45000 }
+    );
+    $("keyStatus").textContent = `✓ Jalur AI berhasil · provider aktif: ${result.providerLabel || result.model}.${result.fallbackUsed ? " OpenRouter gagal dan Gemini mengambil alih otomatis." : " OpenRouter utama berhasil; Gemini siap sebagai cadangan."} Respons: “${result.text.slice(0, 80)}”.`;
+  } catch (err) {
+    $("keyStatus").textContent = `✗ OpenRouter dan Gemini sama-sama gagal: ${String(err?.message || err).slice(0, 500)}`;
+    console.error("AI provider failover test failed:", err);
   } finally { btn.disabled = false; }
 });
 
