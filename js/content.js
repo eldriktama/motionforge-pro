@@ -371,17 +371,37 @@ const StoryboardDirector = {
     if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini pada tab API.");
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
-    const prompt = `Bertindak sebagai sutradara storyboard video pendek berbahasa Indonesia.
+    const prompt = `Bertindak sebagai sutradara animasi 2D profesional sekaligus storyboard artist untuk video pendek.
 TOPIK: ${topic}
-GAYA: ${style.label}
+GAYA VISUAL: ${style.label}
 DURASI: ${targetSec || 60} detik
-BUAT ${count} SCENE.
-Tidak perlu riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang belum pasti, tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Jika topik kontroversial, gunakan bahasa netral.
-Alur wajib: hook kuat, konteks, konflik/pertanyaan, penjelasan bertahap, payoff, CTA yang mengajak komentar/follow secara kreatif. Tiap scene punya aksi fisik berbeda dan narasi 7–20 kata.
-Balas JSON saja dengan struktur {"title":"...","scenes":[{"beat":"...","visual":"aksi konkret","character_action":"aksi karakter 2D","environment":"aksi lingkungan","camera":"arah kamera","fx":"efek visual","sfx":"suara aksi","narration":"narasi Indonesia","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris","image_prompt":"art direction tanpa teks"}]}`;
-    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000, validate: obj => { if (!Array.isArray(obj.scenes) || obj.scenes.filter(scene => String(scene?.narration || "").trim()).length < 4) throw new Error("Storyboard kurang dari 4 scene bernarasi."); } });
+BUAT TEPAT ${count} SCENE.
+Tujuan: setiap scene harus terasa seperti shot dari film animasi 2D, bukan kumpulan kartu teks. Bangun alur hook, konteks, konflik/pertanyaan, eskalasi, payoff, lalu CTA komentar/follow yang kreatif.
+ATURAN KUALITAS WAJIB:
+- Setiap scene harus punya visual utama, lokasi/latar, properti, komposisi kamera, dan gerakan yang spesifik serta berbeda dari scene lain.
+- Jangan mengulang objek utama, latar, pose, framing, atau gerakan karakter pada dua scene berurutan. Variasikan wide shot, medium, close-up, top-down, low angle, tracking, pan, dan push-in sesuai kebutuhan.
+- Karakter utama adalah maskot kartun 2D yang sama sepanjang video: anak muda bergaya ilustrasi editorial, rambut gelap, jaket krem, celana biru tua, ekspresi wajah jelas. Beri aksi tubuh yang benar-benar berbeda per scene: berlari, menunjuk, mengamati, berpikir, terkejut, duduk, menghindar, mengangkat benda, merayakan, atau melambai. Jangan hanya menulis "berdiri" atau "bergerak".
+- Image prompt ditujukan untuk membuat BACKGROUND dan PROPERTI ilustrasi 2D saja; jangan menggambar karakter utama, tulisan, huruf, logo, watermark, atau subtitle. Sisakan ruang visual untuk karakter maskot yang akan dianimasikan terpisah.
+- Visual wajib menggambarkan isi narasi scene itu, bukan hanya mengulang simbol umum topik. Gunakan benda, tempat, waktu, dan situasi yang relevan dengan kalimat narasi.
+- Narasi lisan Indonesia natural, 7–20 kata per scene. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk detail terbaru yang belum pasti tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Topik kontroversial harus netral.
+- Headline maksimal 4 kata, pendek dan kuat. Keywords Inggris 2–4 kata, spesifik untuk scene itu.
+Balas JSON saja. Setiap scene wajib mengisi semua field berikut:
+{"title":"...","scenes":[{"beat":"fungsi scene dalam alur","visual":"aksi visual spesifik yang terjadi di layar","character_action":"aksi tubuh dan ekspresi maskot","environment":"lokasi, waktu, dan detail latar yang terlihat","camera":"shot size + angle + gerakan kamera","fx":"efek visual yang relevan dan tidak berlebihan","sfx":"efek suara yang sinkron dengan aksi","narration":"narasi Indonesia 7–20 kata","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris spesifik","image_prompt":"prompt ilustrasi background 2D yang unik, tanpa karakter dan tanpa teks"}]}`;
+    const response = await AITextRouter.chatJSON(prompt, {
+      json: true, temperature: 0.78, maxTokens: 9000, timeoutMs: 60000,
+      validate: obj => {
+        const scenes = Array.isArray(obj?.scenes) ? obj.scenes : [];
+        const narrated = scenes.filter(scene => String(scene?.narration || "").trim());
+        if (narrated.length < 4) throw new Error("Storyboard kurang dari 4 scene bernarasi.");
+        const required = ["visual", "character_action", "environment", "camera", "image_prompt"];
+        const incomplete = narrated.filter(scene => required.some(key => !String(scene?.[key] || "").trim()));
+        if (incomplete.length > Math.max(1, Math.floor(narrated.length * 0.15))) throw new Error("Storyboard belum lengkap: aksi karakter, latar, kamera, atau prompt ilustrasi masih kosong.");
+        const uniqueVisuals = new Set(narrated.map(scene => String(scene.visual || "").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim()));
+        if (uniqueVisuals.size < Math.ceil(narrated.length * 0.65)) throw new Error("Storyboard terlalu repetitif. Buat ulang dengan aksi dan komposisi visual yang lebih bervariasi.");
+      }
+    });
     const obj = response.json;
-    return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model, provider: response.provider, providerLabel: response.providerLabel, fallbackUsed: !!response.fallbackUsed };
+    return { title: obj.title || topic, topic, scenes: obj.scenes.slice(0, 30), model: response.model, provider: response.provider, providerLabel: response.providerLabel, fallbackUsed: !!response.fallbackUsed };
   }
 };
 
