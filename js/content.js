@@ -396,7 +396,7 @@ Balas JSON saja. Setiap scene wajib mengisi semua field berikut:
         const required = ["visual", "character_action", "environment", "camera", "image_prompt"];
         const incomplete = narrated.filter(scene => required.some(key => !String(scene?.[key] || "").trim()));
         if (incomplete.length > Math.max(1, Math.floor(narrated.length * 0.15))) throw new Error("Storyboard belum lengkap: aksi karakter, latar, kamera, atau prompt ilustrasi masih kosong.");
-        const uniqueVisuals = new Set(narrated.map(scene => String(scene.visual || "").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim()));
+        const uniqueVisuals = new Set(narrated.map(scene => String(scene.visual || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()));
         if (uniqueVisuals.size < Math.ceil(narrated.length * 0.65)) throw new Error("Storyboard terlalu repetitif. Buat ulang dengan aksi dan komposisi visual yang lebih bervariasi.");
       }
     });
@@ -554,7 +554,7 @@ const MediaSearch = {
     const endpoint = String(ApiKeys.values.cloudflareWorker || "").trim().replace(/\/+$/, "");
     if (!endpoint) throw new Error("URL Cloudflare Worker belum diisi. Buka tab API dan masukkan URL Worker terlebih dahulu.");
     const aspectRatio = orientation === "portrait" ? "9:16" : orientation === "landscape" ? "16:9" : "1:1";
-    const visualPrompt = `Create a polished cinematic 2D animated illustration, ${aspectRatio} composition. ${prompt}. Premium hand-crafted 2D animation, expressive illustrated shapes, layered foreground and background, strong readable silhouettes, cohesive color palette, cinematic lighting, subtle paper texture. No photorealism, no 3D render, no text, no lettering, no watermark.`;
+    const visualPrompt = `Create a polished cinematic 2D animated BACKGROUND illustration, ${aspectRatio} composition. ${prompt}. Premium hand-crafted 2D animation background art, expressive illustrated environments and story props, layered foreground and background, strong readable silhouettes, cohesive color palette, cinematic lighting, subtle paper texture. Leave a clear lower-side foreground area for a separately animated recurring cartoon mascot. Do not draw people, characters, faces, human silhouettes, text, lettering, logos, subtitles, or watermarks. No photorealism, no 3D render.`;
     // FLUX Schnell does not accept an image-reference input. Keep the character description in the prompt instead.
     const response = await fetch(endpoint, {
       method: "POST",
