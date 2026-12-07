@@ -312,7 +312,7 @@ const ScriptGenerator = {
     const sceneCount = this.sceneCountFor(targetSec);
     if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini pada tab API.");
     const r = await this.fromAI(topic, styleKey, sceneCount, targetSec);
-    if (!r || r.scenes.length < 3) throw new Error("OpenRouter mengembalikan storyboard yang tidak lengkap. Coba generate ulang.");
+    if (!r || r.scenes.length < 3) throw new Error("AI utama dan cadangan tidak menghasilkan storyboard lengkap. Coba lagi atau periksa API key.");
     return r;
   },
 
@@ -327,7 +327,7 @@ const ScriptGenerator = {
       `Jangan mengarang angka, tanggal, kutipan, statistik, sumber, atau tuduhan. Tandai detail terbaru yang belum pasti sebagai "perlu verifikasi". Untuk kontroversi, gunakan bahasa netral dan bedakan dugaan dari fakta.\n` +
       `Untuk tiap scene berikan text, headline, keywords_en, image_prompt (35–60 kata bahasa Inggris, tanpa teks), animation, shot, type (hook/point/stat/list/quote/media/cta), value (jika stat), items (jika list).\n` +
       `Balas JSON saja: {"title":"...","scenes":[{"type":"...","text":"...","headline":"...","keywords_en":"...","image_prompt":"...","animation":"...","shot":"...","value":"...","items":["..."]}]}`;
-    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000, validate: json => { if (!Array.isArray(json.scenes) || json.scenes.length < 3) throw new Error("Storyboard kurang dari 3 scene."); } });
+    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000, validate: json => { if (!Array.isArray(json.scenes) || json.scenes.filter(scene => String(scene?.text || "").trim()).length < 3) throw new Error("Storyboard kurang dari 3 scene bernarasi."); } });
     const json = response.json;
     const scenes = (json.scenes || []).map(s => ({
       text: String(s.text || "").replace(/\s+/g, " ").trim().slice(0, 240),
@@ -377,7 +377,7 @@ BUAT ${count} SCENE.
 Tidak perlu riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang belum pasti, tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Jika topik kontroversial, gunakan bahasa netral.
 Alur wajib: hook kuat, konteks, konflik/pertanyaan, penjelasan bertahap, payoff, CTA yang mengajak komentar/follow secara kreatif. Tiap scene punya aksi fisik berbeda dan narasi 7–20 kata.
 Balas JSON saja dengan struktur {"title":"...","scenes":[{"beat":"...","visual":"aksi konkret","character_action":"aksi karakter 2D","environment":"aksi lingkungan","camera":"arah kamera","fx":"efek visual","sfx":"suara aksi","narration":"narasi Indonesia","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris","image_prompt":"art direction tanpa teks"}]}`;
-    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000, validate: obj => { if (!Array.isArray(obj.scenes) || obj.scenes.length < 4) throw new Error("Storyboard terlalu pendek atau tidak lengkap."); } });
+    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000, validate: obj => { if (!Array.isArray(obj.scenes) || obj.scenes.filter(scene => String(scene?.narration || "").trim()).length < 4) throw new Error("Storyboard kurang dari 4 scene bernarasi."); } });
     const obj = response.json;
     return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model, provider: response.provider, providerLabel: response.providerLabel, fallbackUsed: !!response.fallbackUsed };
   }
