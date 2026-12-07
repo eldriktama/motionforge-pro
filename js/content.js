@@ -75,10 +75,22 @@ const OpenRouterAPI = {
       },
       body: JSON.stringify(body)
     }, options.timeoutMs || 60000);
-    const content = data?.choices?.[0]?.message?.content;
-    const text = Array.isArray(content) ? content.map(x => x.text || "").join("") : String(content || "");
-    if (!text.trim()) throw new Error("OpenRouter mengembalikan respons kosong.");
-    return { text: text.trim(), model: data.model || body.model, usage: data.usage || null };
+    const choice = data?.choices?.[0] || null;
+    const message = choice?.message || {};
+    const content = message.content;
+    const text = Array.isArray(content)
+      ? content.map(part => typeof part === "string" ? part : (part?.text || part?.content || "")).join("")
+      : typeof content === "string" ? content
+      : content && typeof content === "object" ? (content.text || content.content || "")
+      : "";
+    const fallbackText = text || message.refusal || message.reasoning || "";
+    if (!String(fallbackText).trim()) {
+      const apiMessage = data?.error?.message || message?.error?.message || "";
+      const finish = choice?.finish_reason || choice?.native_finish_reason || "unknown";
+      const detail = apiMessage || (choice ? `finish_reason=${finish}; message fields=${Object.keys(message).join(",") || "none"}` : "choices array missing");
+      throw new Error(`OpenRouter tidak mengembalikan teks yang bisa dipakai (${detail}). Model: ${data?.model || body.model}.`);
+    }
+    return { text: String(fallbackText).trim(), model: data.model || body.model, usage: data.usage || null, finishReason: choice?.finish_reason || null };
   },
   parseJSON(text) {
     const cleaned = String(text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
