@@ -358,12 +358,12 @@ const VerifiedResearchEngine = {
 const DeepResearchEngine = VerifiedResearchEngine;
 
 const StoryboardDirector = {
-  async generate(topic, research, styleKey, targetSec) {
+  async generate(topic, styleKey, targetSec) {
     if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi.");
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
     const prompt = `Bertindak sebagai sutradara storyboard video pendek. Topik: ${topic}. Gaya narasi: ${style.label}. Durasi target: ${targetSec || 60} detik. Buat ${count} scene dengan alur hook, konteks, konflik/pertanyaan, penjelasan, payoff, penutup. Gunakan riset berikut sebagai sumber fakta; jangan menambahkan fakta di luar riset. Riset:\n${research.slice(0,18000)}\nBalas JSON valid saja: {"title":"...","scenes":[{"beat":"fungsi dramatik scene","visual":"aksi yang terlihat secara konkret, bukan kata sifat","character_action":"aksi karakter 2D yang bisa dianimasikan","environment":"gerakan/aksi lingkungan","camera":"arah kamera","fx":"efek visual spesifik","sfx":"jenis suara aksi","narration":"narasi Bahasa Indonesia 7-20 kata","headline":"maksimal 4 kata relevan dengan narasi","keywords_en":"2-4 kata visual bahasa Inggris","image_prompt":"prompt referensi art direction tanpa teks"}]}. Setiap scene wajib punya aksi fisik berbeda. Hindari karakter diam, slide presentasi, dekorasi acak, dan tulisan yang tidak berhubungan.`;
-    const models=["gemini-3.5-flash-lite","gemini-3.8-flash"]; let lastErr;
+    const models=["gemini-2.5-flash-lite","gemini-2.5-flash"]; let lastErr;
     for (const model of models) {
       try {
         const data=await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.65}})},45000);
@@ -371,7 +371,7 @@ const StoryboardDirector = {
         const obj=JSON.parse(raw.replace(/^```(?:json)?|```$/g,"").trim());
         if (!Array.isArray(obj.scenes)||obj.scenes.length<4) throw new Error("Storyboard yang dikembalikan terlalu pendek.");
         return {title:obj.title||topic,scenes:obj.scenes.slice(0,30),model};
-      } catch(err){lastErr=err;if([400,401,403].includes(err.status))break;}
+      } catch(err){lastErr=err;if([400,401,403,429].includes(err.status))break;}
     }
     throw lastErr||new Error("Gagal membuat storyboard.");
   }
