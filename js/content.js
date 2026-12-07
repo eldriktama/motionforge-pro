@@ -29,10 +29,20 @@ async function fetchJsonTimeout(url, options = {}, timeoutMs = 9000) {
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     if (!res.ok) {
-      let detail = "";
-      try { const body = await res.json(); detail = body?.error?.message || ""; } catch (_) {}
+      let body = null;
+      try { body = await res.json(); } catch (_) {}
+      const apiError = body?.error || {};
+      const detail = apiError.message || "";
       const err = new Error(detail || `HTTP ${res.status}`);
       err.status = res.status;
+      err.apiError = apiError;
+      err.apiStatus = apiError.status || "";
+      err.apiDetails = Array.isArray(apiError.details) ? apiError.details : [];
+      err.retryDelay = err.apiDetails.find(x => x?.["@type"]?.includes("RetryInfo"))?.retryDelay || "";
+      err.quotaInfo = err.apiDetails
+        .filter(x => x?.["@type"]?.includes("QuotaFailure"))
+        .flatMap(x => x.violations || [])
+        .map(x => ({ subject: x.subject || "", description: x.description || "" }));
       throw err;
     }
     return await res.json();
@@ -282,8 +292,19 @@ const VerifiedResearchEngine = {
         return { text, sources, model, grounded: Boolean(candidate?.groundingMetadata && sources.length) };
       } catch (err) {
         lastErr = err;
-        if ([400, 401, 403].includes(err.status)) break;
+        // Quota and permission failures are project/key-level or feature-level;
+        // switching models immediately usually repeats the same exhausted quota.
+        if ([400, 401, 403, 429].includes(err.status)) break;
       }
+    }
+    if (lastErr?.status === 429) {
+      const quota = (lastErr.quotaInfo || []).map(x => x.description || x.subject).filter(Boolean).join(" | ");
+      const retry = lastErr.retryDelay ? " Coba lagi setelah " + lastErr.retryDelay + "." : "";
+      const model = lastErr.apiDetails?.find(x => x?.["@type"]?.includes("QuotaFailure"))?.violations?.[0]?.quotaMetric || "";
+      const metric = model ? " Metrik kuota: " + model + "." : "";
+      throw new Error("Google menolak permintaan karena batas kuota (HTTP 429)." +
+        (quota ? " Detail: " + quota + "." : "") + metric + retry +
+        " Ini bukan kesalahan storyboard. Periksa kuota pada Google AI Studio untuk project dan model yang dipakai, termasuk kuota Google Search grounding.");
     }
     throw lastErr || new Error("Pencarian web gagal dijalankan.");
   },
