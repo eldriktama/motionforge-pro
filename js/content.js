@@ -160,7 +160,41 @@ const AITextRouter = {
     } else failures.push("Gemini: API key belum diisi");
     throw new Error(`Semua AI teks gagal. ${failures.join(" | ")}`);
   },
-  parseJSON(text) { return OpenRouterAPI.parseJSON(text); }
+  parseJSON(text) { return OpenRouterAPI.parseJSON(text); },
+  async chatJSON(prompt, options = {}) {
+    const failures = [];
+    const requestOptions = { ...options };
+    delete requestOptions.validate;
+    const validate = typeof options.validate === "function" ? options.validate : null;
+    const providers = [];
+    if (String(ApiKeys.values.openrouter || "").trim()) providers.push({
+      name: "OpenRouter",
+      run: () => OpenRouterAPI.chat(prompt, requestOptions)
+    });
+    if (String(ApiKeys.values.gemini || "").trim()) providers.push({
+      name: "Gemini",
+      run: () => GeminiAPI.chat(prompt, requestOptions)
+    });
+    if (!providers.length) throw new Error("Isi API key OpenRouter atau Gemini pada tab API.");
+    for (const provider of providers) {
+      try {
+        const result = await provider.run();
+        const parsed = this.parseJSON(result.text);
+        if (validate) validate(parsed);
+        return {
+          ...result,
+          provider: provider.name,
+          providerLabel: `${provider.name} · ${result.model}`,
+          fallbackUsed: provider.name === "Gemini",
+          json: parsed
+        };
+      } catch (error) {
+        failures.push(`${provider.name}: ${error?.message || error}`);
+        console.warn(`${provider.name} generation/JSON validation failed.`, error);
+      }
+    }
+    throw new Error(`OpenRouter dan Gemini gagal menghasilkan JSON yang valid. ${failures.join(" | ")}`);
+  }
 };
 
 /* ------------------------------------------------------------------ */
@@ -293,8 +327,8 @@ const ScriptGenerator = {
       `Jangan mengarang angka, tanggal, kutipan, statistik, sumber, atau tuduhan. Tandai detail terbaru yang belum pasti sebagai "perlu verifikasi". Untuk kontroversi, gunakan bahasa netral dan bedakan dugaan dari fakta.\n` +
       `Untuk tiap scene berikan text, headline, keywords_en, image_prompt (35–60 kata bahasa Inggris, tanpa teks), animation, shot, type (hook/point/stat/list/quote/media/cta), value (jika stat), items (jika list).\n` +
       `Balas JSON saja: {"title":"...","scenes":[{"type":"...","text":"...","headline":"...","keywords_en":"...","image_prompt":"...","animation":"...","shot":"...","value":"...","items":["..."]}]}`;
-    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000 });
-    const json = AITextRouter.parseJSON(response.text);
+    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000, validate: json => { if (!Array.isArray(json.scenes) || json.scenes.length < 3) throw new Error("Storyboard kurang dari 3 scene."); } });
+    const json = response.json;
     const scenes = (json.scenes || []).map(s => ({
       text: String(s.text || "").replace(/\s+/g, " ").trim().slice(0, 240),
       headline: String(s.headline || "").trim().slice(0, 44),
@@ -343,9 +377,8 @@ BUAT ${count} SCENE.
 Tidak perlu riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang belum pasti, tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Jika topik kontroversial, gunakan bahasa netral.
 Alur wajib: hook kuat, konteks, konflik/pertanyaan, penjelasan bertahap, payoff, CTA yang mengajak komentar/follow secara kreatif. Tiap scene punya aksi fisik berbeda dan narasi 7–20 kata.
 Balas JSON saja dengan struktur {"title":"...","scenes":[{"beat":"...","visual":"aksi konkret","character_action":"aksi karakter 2D","environment":"aksi lingkungan","camera":"arah kamera","fx":"efek visual","sfx":"suara aksi","narration":"narasi Indonesia","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris","image_prompt":"art direction tanpa teks"}]}`;
-    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000 });
-    const obj = AITextRouter.parseJSON(response.text);
-    if (!Array.isArray(obj.scenes) || obj.scenes.length < 4) throw new Error("Storyboard dari OpenRouter terlalu pendek atau tidak lengkap.");
+    const response = await AITextRouter.chatJSON(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000, validate: obj => { if (!Array.isArray(obj.scenes) || obj.scenes.length < 4) throw new Error("Storyboard terlalu pendek atau tidak lengkap."); } });
+    const obj = response.json;
     return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model, provider: response.provider, providerLabel: response.providerLabel, fallbackUsed: !!response.fallbackUsed };
   }
 };
