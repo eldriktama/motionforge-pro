@@ -2,20 +2,23 @@
 
 Date: 2026-12-07
 
-## Passed
-- `node --check` passed for all `js/*.js` and `cloudflare-worker/worker.js`.
-- HTML parsed with Python's HTMLParser.
+## Latest static checks
+
+- JavaScript syntax parsing passed for all eight browser scripts: data, skills, content, audio, engine, voice-over, export, and app.
+- Static DOM integration check found no missing IDs for the app's static event listeners or element lookups (excluding the intentionally dynamic skill action).
 - No duplicate HTML IDs detected.
-- New pipeline controls are present: research, storyboard, script upload/apply, music links, SFX search/results.
-- ZIP integrity test passed.
-- Theme label is no longer injected as a default hook kicker.
-- GitHub skill search now checks the dedicated topic and broader motion/animation repository queries; only validated JSON skill manifests are accepted and no repository code is executed.
+- All script assets referenced by the page were checked for repository presence.
+- OpenRouter is ordered first in the text-provider router; Gemini is attempted when OpenRouter fails.
+- JSON parsing and storyboard/caption shape validation run inside the provider loop, so invalid JSON or incomplete structured output from OpenRouter triggers the Gemini attempt instead of failing after provider selection.
+- Gemini API key field, save/load wiring, and separate Gemini connection-test control are present.
+- Browser script cache-busting version was advanced to force clients to fetch the latest files.
+- README setup steps now describe the actual Cloudflare Worker dashboard deployment; no nonexistent wrangler.toml is referenced.
 
 ## Not verified / limitations
-- Browser-level smoke test could not complete in the execution environment (`ERR_BLOCKED_BY_ADMINISTRATOR` when opening the local test server).
-- Gemini Deep Research requires a valid user API key and Google Search grounding access; live API response not tested here.
-- Freesound search requires a valid API key; live API response and preview CORS not tested here.
-- Cloudflare FLUX, media search, MP4 render, and browser audio require the user's deployed endpoints and device; not live-tested here.
-- Free Music Archive does not provide a stable public search API for this app. Music Director therefore recommends mood and opens catalog searches; the user checks license and uploads the chosen track.
-- Freesound results currently support search, preview and source/license inspection. Downloaded external SFX are not yet inserted as audio clips on the render timeline; existing procedural SFX remain active.
-- The existing 2D renderer is still the procedural Canvas renderer inherited from 3.4, not a full bone-rig animation runtime. This 4.0 package focuses on the requested production pipeline and does not claim that a true skeletal rig has been integrated.
+
+- A live browser smoke test has not been completed in this review. The UI still needs testing in the user's deployed GitHub Pages browser.
+- OpenRouter and Gemini live API calls were not tested because the user's private API keys are not available to this review.
+- The Gemini backup currently targets `gemini-3.5-flash-lite`; model access, quota, and free-tier eligibility are controlled by Google and can change.
+- Cloudflare FLUX, Pexels/Pixabay media search, Freesound search/preview, browser audio, and MP4 rendering require the user's deployed endpoints, credentials, and device; they were not live-tested.
+- The Cloudflare Worker is an ES module; its `export default` syntax is expected and must be checked as a module, not passed to a classic-script parser.
+- The existing 2D renderer remains a procedural Canvas renderer, not a full skeletal/bone-rig animation runtime.
