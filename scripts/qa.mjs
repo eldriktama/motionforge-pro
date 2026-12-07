@@ -14,7 +14,7 @@ for (const id of ["keyOpenRouter", "keyGemini", "keyCloudflareWorker", "btnSaveK
   assert(ids.includes(id), `Missing required API UI element: #${id}`);
 }
 for (const id of ["btnTestOpenRouter", "btnTestGemini", "btnTestCloudflareImage", "btnSaveKeys"]) {
-  assert(app.includes(`$(" ${id}").addEventListener`.replace("$(", "$(").replace(" ", "")) || app.includes(`$(" ${id}")`.replace(" ", "")), `Missing app handler/reference for #${id}`);
+  assert(app.includes(`$("` + id + `").addEventListener`), `Missing app handler for #${id}`);
 }
 assert(content.includes("const OpenRouterAPI"), "OpenRouter client missing");
 assert(content.includes("const GeminiAPI"), "Gemini fallback client missing");
