@@ -1,17 +1,17 @@
 "use strict";
 /* =========================================================================
    MotionForge Pro — content.js
-   Gemini-first production pipeline. Stock/Wikipedia fallback is intentionally
+   OpenRouter-first production pipeline. Stock/Wikipedia fallback is intentionally
    disabled for the default AI workflow so failures stay visible.
    ========================================================================= */
 
 const ApiKeys = {
   KEY: "motionforge_api_keys_v2",
-  values: { gemini: "", cloudflareWorker: "", pexels: "", pixabay: "", freesound: "" },
+  values: { openrouter: "", cloudflareWorker: "", pexels: "", pixabay: "", freesound: "" },
   load() {
     try {
       const d = JSON.parse(localStorage.getItem(this.KEY) || localStorage.getItem("motionforge_api_keys_v1") || "{}");
-      this.values.gemini = String(d.gemini || "");
+      this.values.openrouter = String(d.openrouter || "");
       this.values.cloudflareWorker = String(d.cloudflareWorker || "").trim();
       this.values.pexels = String(d.pexels || d.pexelsKey || "");
       this.values.pixabay = String(d.pixabay || d.pixabayKey || "");
@@ -50,6 +50,44 @@ async function fetchJsonTimeout(url, options = {}, timeoutMs = 9000) {
     clearTimeout(timer);
   }
 }
+
+
+
+const OpenRouterAPI = {
+  MODEL: "openrouter/free",
+  async chat(prompt, options = {}) {
+    const key = String(ApiKeys.values.openrouter || "").trim();
+    if (!key) throw new Error("OpenRouter API key belum diisi. Buka tab API, masukkan key OpenRouter, lalu simpan.");
+    const body = {
+      model: options.model || this.MODEL,
+      messages: [{ role: "user", content: String(prompt || "") }],
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens || 7000
+    };
+    if (options.json) body.response_format = { type: "json_object" };
+    const data = await fetchJsonTimeout("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + key,
+        "Content-Type": "application/json",
+        "HTTP-Referer": location.origin,
+        "X-OpenRouter-Title": "MotionForge Pro"
+      },
+      body: JSON.stringify(body)
+    }, options.timeoutMs || 60000);
+    const content = data?.choices?.[0]?.message?.content;
+    const text = Array.isArray(content) ? content.map(x => x.text || "").join("") : String(content || "");
+    if (!text.trim()) throw new Error("OpenRouter mengembalikan respons kosong.");
+    return { text: text.trim(), model: data.model || body.model, usage: data.usage || null };
+  },
+  parseJSON(text) {
+    const cleaned = String(text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    try { return JSON.parse(cleaned); } catch (_) {}
+    const first = cleaned.indexOf("{"), last = cleaned.lastIndexOf("}");
+    if (first >= 0 && last > first) return JSON.parse(cleaned.slice(first, last + 1));
+    throw new Error("Respons OpenRouter bukan JSON valid. Coba generate ulang.");
+  }
+};
 
 /* ------------------------------------------------------------------ */
 /* Teks & kata kunci                                                   */
@@ -164,77 +202,38 @@ const ScriptGenerator = {
 
   async generateRaw({ topic, styleKey, targetSec }) {
     const sceneCount = this.sceneCountFor(targetSec);
-    if (!ApiKeys.values.gemini) {
-      throw new Error("Gemini API key belum diisi. Buka tab API, masukkan key, simpan, lalu jalankan Test Gemini.");
-    }
-    const r = await this.fromGemini(topic, styleKey, sceneCount, targetSec);
-    if (!r || r.scenes.length < 3) throw new Error("Gemini mengembalikan storyboard yang tidak lengkap. Coba generate ulang.");
+    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi. Buka tab API, masukkan key, lalu simpan.");
+    const r = await this.fromOpenRouter(topic, styleKey, sceneCount, targetSec);
+    if (!r || r.scenes.length < 3) throw new Error("OpenRouter mengembalikan storyboard yang tidak lengkap. Coba generate ulang.");
     return r;
   },
 
-  async fromGemini(topic, styleKey, sceneCount, targetSec) {
+  async fromOpenRouter(topic, styleKey, sceneCount, targetSec) {
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const prompt =
       `Kamu penulis naskah video pendek (Reels/Shorts) berbahasa Indonesia.\n` +
       `Topik: "${topic}"\nGaya/nada: ${style.label}\n` +
       `Buat tepat ${sceneCount} scene${targetSec ? ` untuk video sekitar ${Math.round(targetSec)} detik` : ""}.\n` +
-      `Aturan: scene 1 adalah hook yang memancing rasa penasaran; scene terakhir ajakan/penutup. ` +
-      `Isi harus akurat, spesifik, dan terasa seperti storyteller manusia, bukan daftar poin atau artikel yang dibacakan. ` +
-      `Gunakan bahasa lisan natural, variasikan panjang kalimat, bangun rasa penasaran, transisi sebab-akibat, detail konkret, payoff, dan penutup memuaskan. ` +
-      `Hindari pembuka klise, pola berulang, jargon, dan CTA memaksa. Tiap narasi sekitar 7–22 kata, mudah diucapkan.\n` +
-      `Untuk tiap scene berikan:\n` +
-      `- text: narasi (Bahasa Indonesia)\n` +
-      `- headline: 2–4 kata kunci tampilan layar (Bahasa Indonesia)\n` +
-      `- keywords_en: 2–3 kata bahasa Inggris yang konkret untuk konteks visual\n` +
-      `- image_prompt: prompt ilustrasi sinematik dalam bahasa Inggris (35–60 kata), jelaskan subjek, aksi, latar, komposisi, angle kamera, pencahayaan, dan mood; tanpa teks/tulisan\n` +
-      `- animation: aksi visual yang bisa dianimasikan (misalnya karakter berjalan, menoleh, menunjuk, membuka pintu, objek jatuh)\n` +
-      `- shot: jenis shot kamera (wide, medium, close-up, extreme close-up, over-the-shoulder, insert)\n` +
-      `- type: salah satu dari hook, point, stat, list, quote, media, cta. Pakai "stat" jika scene menonjolkan satu angka/fakta numerik, ` +
-      `"list" jika berisi 3–4 hal singkat, "quote" untuk kutipan tokoh. Variasikan jenisnya.\n` +
-      `- value: (hanya untuk stat) angka yang ditampilkan besar, mis. "2,6 juta" atau "75%"\n` +
-      `- items: (hanya untuk list) 3–4 butir, masing-masing maksimal 4 kata\n` +
-      `Tandai 1 kata terpenting di headline dengan *bintang*, contoh: "Rahasia *tidur* nyenyak".\n` +
-      `Balas HANYA JSON: {"title": string, "scenes": [{"type": string, "text": string, "headline": string, "keywords_en": string, "image_prompt": string, "animation": string, "shot": string, "value": string, "items": [string]}]}`;
-
-    const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
-    let lastErr = null;
-    for (const model of models) {
-      try {
-        const data = await fetchJsonTimeout(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.85 }
-            })
-          },
-          30000
-        );
-        const raw = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-        const json = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
-        const scenes = (json.scenes || [])
-          .map(s => ({
-            text: String(s.text || "").replace(/\s+/g, " ").trim().slice(0, 240),
-            headline: String(s.headline || "").trim().slice(0, 44),
-            keywords: String(s.keywords_en || s.keywords || "").trim().slice(0, 60),
-            imagePrompt: String(s.image_prompt || "").trim().slice(0, 900),
-            animation: String(s.animation || "").trim().slice(0, 180),
-            shot: String(s.shot || "").trim().slice(0, 80),
-            type: String(s.type || "").toLowerCase(),
-            source: "gemini",
-            valueText: String(s.value || "").slice(0, 24),
-            items: Array.isArray(s.items) ? s.items.map(x => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 5) : []
-          }))
-          .filter(s => s.text);
-        return { source: "gemini", label: `Gemini (${model})`, scenes, topicKeywords: scenes[0]?.keywords || "" };
-      } catch (err) {
-        lastErr = err;
-        if (err.status === 401 || err.status === 403) break; // key/permission failure
-      }
-    }
-    throw lastErr || new Error("gagal");
+      `Scene pertama wajib hook kuat; scene terakhir CTA/penutup kreatif. Buat alur yang bikin penasaran, konteks, konflik/pertanyaan, penjelasan, payoff.\n` +
+      `Gunakan bahasa lisan natural, variasikan kalimat, detail konkret, transisi sebab-akibat. Hindari pembuka klise, pola berulang, jargon, dan CTA memaksa. Tiap narasi 7–22 kata.\n` +
+      `Jangan mengarang angka, tanggal, kutipan, statistik, sumber, atau tuduhan. Tandai detail terbaru yang belum pasti sebagai "perlu verifikasi". Untuk kontroversi, gunakan bahasa netral dan bedakan dugaan dari fakta.\n` +
+      `Untuk tiap scene berikan text, headline, keywords_en, image_prompt (35–60 kata bahasa Inggris, tanpa teks), animation, shot, type (hook/point/stat/list/quote/media/cta), value (jika stat), items (jika list).\n` +
+      `Balas JSON saja: {"title":"...","scenes":[{"type":"...","text":"...","headline":"...","keywords_en":"...","image_prompt":"...","animation":"...","shot":"...","value":"...","items":["..."]}]}`;
+    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000 });
+    const json = OpenRouterAPI.parseJSON(response.text);
+    const scenes = (json.scenes || []).map(s => ({
+      text: String(s.text || "").replace(/\s+/g, " ").trim().slice(0, 240),
+      headline: String(s.headline || "").trim().slice(0, 44),
+      keywords: String(s.keywords_en || s.keywords || "").trim().slice(0, 60),
+      imagePrompt: String(s.image_prompt || "").trim().slice(0, 900),
+      animation: String(s.animation || "").trim().slice(0, 180),
+      shot: String(s.shot || "").trim().slice(0, 80),
+      type: String(s.type || "").toLowerCase(),
+      source: "openrouter",
+      valueText: String(s.value || "").slice(0, 24),
+      items: Array.isArray(s.items) ? s.items.map(x => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 5) : []
+    })).filter(s => s.text);
+    return { source: "openrouter", label: `OpenRouter (${response.model})`, scenes, topicKeywords: scenes[0]?.keywords || "" };
   },
 
   fromTemplate(topic, styleKey) {
@@ -257,123 +256,23 @@ const ScriptGenerator = {
 
 
 
-/* ------------------------------------------------------------------ */
-/* Deep Research + storyboard pipeline (Gemini Google Search grounding) */
-/* ------------------------------------------------------------------ */
-const VerifiedResearchEngine = {
-  async groundedSearch(prompt, timeoutMs = 45000) {
-    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
-    let lastErr = null;
-    for (const model of models) {
-      try {
-        const data = await fetchJsonTimeout(
-          "https://generativelanguage.googleapis.com/v1beta/models/" + model +
-          ":generateContent?key=" + encodeURIComponent(ApiKeys.values.gemini),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              tools: [{ googleSearch: {} }],
-              generationConfig: { temperature: 0.15, maxOutputTokens: 5000 }
-            })
-          },
-          timeoutMs
-        );
-        const candidate = data?.candidates?.[0];
-        const text = candidate?.content?.parts?.map(p => p.text || "").join("\n").trim();
-        if (!text) throw new Error("Gemini tidak mengembalikan hasil riset.");
-        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
-        const sources = [...new Map(chunks
-          .map(x => x?.web)
-          .filter(x => x?.uri && /^https?:\/\//i.test(x.uri))
-          .map(x => [x.uri, { title: x.title || x.uri, url: x.uri, stages: ["Google Search grounding"] }])
-        ).values()];
-        return { text, sources, model, grounded: Boolean(candidate?.groundingMetadata && sources.length) };
-      } catch (err) {
-        lastErr = err;
-        // Quota and permission failures are project/key-level or feature-level;
-        // switching models immediately usually repeats the same exhausted quota.
-        if ([400, 401, 403, 429].includes(err.status)) break;
-      }
-    }
-    if (lastErr?.status === 429) {
-      const quota = (lastErr.quotaInfo || []).map(x => x.description || x.subject).filter(Boolean).join(" | ");
-      const retry = lastErr.retryDelay ? " Coba lagi setelah " + lastErr.retryDelay + "." : "";
-      const model = lastErr.apiDetails?.find(x => x?.["@type"]?.includes("QuotaFailure"))?.violations?.[0]?.quotaMetric || "";
-      const metric = model ? " Metrik kuota: " + model + "." : "";
-      throw new Error("Google menolak permintaan karena batas kuota (HTTP 429)." +
-        (quota ? " Detail: " + quota + "." : "") + metric + retry +
-        " Ini bukan kesalahan storyboard. Periksa kuota pada Google AI Studio untuk project dan model yang dipakai, termasuk kuota Google Search grounding.");
-    }
-    throw lastErr || new Error("Pencarian web gagal dijalankan.");
-  },
-
-  async run(topic, onProgress = () => {}) {
-    if (!ApiKeys.values.gemini) {
-      throw new Error("Gemini API key belum diisi. Buka tab API lalu simpan key.");
-    }
-    const cleanTopic = String(topic || "").trim();
-    if (!cleanTopic) throw new Error("Topik riset masih kosong.");
-
-    onProgress("⏳ Riset web satu tahap · mengumpulkan fakta dan sumber...");
-    const prompt = [
-      "Lakukan riset web berbasis Google Search untuk topik: " + JSON.stringify(cleanTopic) + ".",
-      "Jawab dalam Bahasa Indonesia sebagai dossier faktual untuk video edukatif 60–90 detik.",
-      "Cari dan gunakan sumber yang muncul dari pencarian web ini. Prioritaskan sumber primer: dokumen resmi, lembaga pemerintah, publikasi ilmiah, data asli; gunakan media kredibel sebagai pelengkap.",
-      "Susun ringkasan konteks dan 6–8 klaim faktual bernomor. Untuk setiap klaim, tulis: fakta spesifik, sumber/bukti yang mendukung, tingkat dukungan (lebih dari satu sumber independen / satu sumber / belum cukup bukti / sumber bertentangan), serta batas kepastiannya.",
-      "Bedakan fakta, interpretasi, dan dugaan secara eksplisit. Jangan menyebut klaim terverifikasi bila dukungannya tidak jelas.",
-      "Cantumkan judul dan URL sumber yang benar-benar diberikan oleh hasil pencarian. Jangan membuat URL, nama sumber, kutipan, angka, tanggal, atau detail yang tidak ditemukan.",
-      "Jika dua sumber mengulang siaran pers atau artikel yang sama, jangan menganggapnya independen. Jika sumber saling bertentangan, jelaskan perbedaannya.",
-      "Jika bukti tidak tersedia, tulis BELUM DITEMUKAN atau BELUM DAPAT DIPASTIKAN. Jangan mengisi kekosongan dengan tebakan.",
-      "Akhiri dengan: fakta paling aman untuk storyboard; fakta yang perlu verifikasi manual; dan hal yang sebaiknya tidak diklaim.",
-      "Jangan mengaku telah melakukan pemeriksaan silang terpisah. Ini adalah satu putaran pencarian dan sintesis berbasis sumber."
-    ].join("\n");
-
-    const result = await this.groundedSearch(prompt, 45000);
-    if (!result.sources.length) {
-      throw new Error("Google Search tidak mengembalikan tautan sumber. Riset dihentikan agar storyboard tidak dibuat dari klaim tanpa sumber.");
-    }
-    const note = [
-      "",
-      "CATATAN METODE & KEAKURATAN",
-      "Mode cepat: satu putaran Google Search grounding, bukan dua putaran pemeriksaan silang independen.",
-      "Daftar tautan di bawah berasal dari metadata grounding yang dikembalikan API. Kehadiran tautan tidak otomatis membuktikan setiap klaim.",
-      "Periksa manual klaim penting, angka, tanggal, kutipan, dan klaim yang hanya didukung satu sumber atau memiliki sumber bertentangan.",
-      "Storyboard hanya boleh memakai fakta yang secara eksplisit didukung dossier. Jika informasi tidak tersedia, jangan mengarang."
-    ].join("\n");
-    return {
-      text: result.text + note,
-      discoveryText: result.text,
-      verificationText: "",
-      sources: result.sources,
-      model: result.model,
-      searched: true,
-      verificationStatus: "single_pass_grounded"
-    };
-  }
-};
-
-// Alias kompatibilitas untuk pemanggil lama.
-const DeepResearchEngine = VerifiedResearchEngine;
-
 const StoryboardDirector = {
   async generate(topic, styleKey, targetSec) {
-    if (!ApiKeys.values.gemini) throw new Error("Gemini API key belum diisi.");
+    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi.");
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
-    const prompt = `Bertindak sebagai sutradara storyboard video pendek. Topik: ${topic}. Gaya narasi: ${style.label}. Durasi target: ${targetSec || 60} detik. Buat ${count} scene dengan alur hook, konteks, konflik/pertanyaan, penjelasan, payoff, penutup. Buat langsung berdasarkan topik dan pengetahuan yang kamu miliki tanpa riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang tidak dapat dipastikan, tandai perlu verifikasi. Bedakan fakta, interpretasi, dan dramatisasi. Balas JSON valid saja: {"title":"...","scenes":[{"beat":"fungsi dramatik scene","visual":"aksi yang terlihat secara konkret, bukan kata sifat","character_action":"aksi karakter 2D yang bisa dianimasikan","environment":"gerakan/aksi lingkungan","camera":"arah kamera","fx":"efek visual spesifik","sfx":"jenis suara aksi","narration":"narasi Bahasa Indonesia 7-20 kata","headline":"maksimal 4 kata relevan dengan narasi","keywords_en":"2-4 kata visual bahasa Inggris","image_prompt":"prompt referensi art direction tanpa teks"}]}. Setiap scene wajib punya aksi fisik berbeda. Hindari karakter diam, slide presentasi, dekorasi acak, dan tulisan yang tidak berhubungan.`;
-    const models=["gemini-2.5-flash-lite","gemini-2.5-flash"]; let lastErr;
-    for (const model of models) {
-      try {
-        const data=await fetchJsonTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(ApiKeys.values.gemini)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0.65}})},45000);
-        const raw=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";
-        const obj=JSON.parse(raw.replace(/^```(?:json)?|```$/g,"").trim());
-        if (!Array.isArray(obj.scenes)||obj.scenes.length<4) throw new Error("Storyboard yang dikembalikan terlalu pendek.");
-        return {title:obj.title||topic,scenes:obj.scenes.slice(0,30),model};
-      } catch(err){lastErr=err;if([400,401,403,429].includes(err.status))break;}
-    }
-    throw lastErr||new Error("Gagal membuat storyboard.");
+    const prompt = `Bertindak sebagai sutradara storyboard video pendek berbahasa Indonesia.
+TOPIK: ${topic}
+GAYA: ${style.label}
+DURASI: ${targetSec || 60} detik
+BUAT ${count} SCENE.
+Tidak perlu riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang belum pasti, tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Jika topik kontroversial, gunakan bahasa netral.
+Alur wajib: hook kuat, konteks, konflik/pertanyaan, penjelasan bertahap, payoff, CTA yang mengajak komentar/follow secara kreatif. Tiap scene punya aksi fisik berbeda dan narasi 7–20 kata.
+Balas JSON saja dengan struktur {"title":"...","scenes":[{"beat":"...","visual":"aksi konkret","character_action":"aksi karakter 2D","environment":"aksi lingkungan","camera":"arah kamera","fx":"efek visual","sfx":"suara aksi","narration":"narasi Indonesia","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris","image_prompt":"art direction tanpa teks"}]}`;
+    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000 });
+    const obj = OpenRouterAPI.parseJSON(response.text);
+    if (!Array.isArray(obj.scenes) || obj.scenes.length < 4) throw new Error("Storyboard dari OpenRouter terlalu pendek atau tidak lengkap.");
+    return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model };
   }
 };
 
@@ -479,7 +378,7 @@ const SceneTyper = {
         const st = (sc.valueText && this.findStat(sc.valueText.match(/\d/) ? sc.valueText : sc.text)) || this.findStat(sc.text);
         if (st) {
           out.stat = { num: st.num, decimals: st.decimals, prefix: st.prefix, suffix: st.suffix, isYear: st.isYear };
-          if (sc.source !== "gemini" || !sc.headline) {
+          if (sc.source !== "openrouter" || !sc.headline) {
             if (!st.suffix.trim() && st.label) {
               out.headline = st.label.charAt(0).toUpperCase() + st.label.slice(1);
             } else {
