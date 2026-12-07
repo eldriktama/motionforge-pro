@@ -90,8 +90,15 @@
           </div>
         </div>
         <label class="check spaced"><input type="checkbox" id="beatSync" /> Potong scene mengikuti ketukan musik</label>
+        <label for="animationMode">Mode visual animasi</label>
+        <select id="animationMode">
+          <option value="hybrid" selected>Hybrid 2D — ilustrasi per scene + karakter bergerak (disarankan)</option>
+          <option value="full2d">Full 2D — ilustrasi prosedural tanpa gambar eksternal</option>
+          <option value="static">Motion graphic — media + teks, tanpa karakter rig</option>
+        </select>
+        <p class="hint">Hybrid memakai ilustrasi 2D berbeda untuk setiap scene, gerak kamera, dan karakter vektor yang terus berakting. Full 2D memakai dunia ilustrasi prosedural.</p>
         <label class="check spaced"><input type="checkbox" id="characterAnimation" checked /> Aktifkan karakter animasi 2D (rig vektor)</label>
-        <p class="hint">Karakter vektor bergerak dengan siklus berjalan, gestur, ekspresi, dan kedipan. Ini animasi 2D prosedural; bukan video AI generatif.</p>
+        <p class="hint">Gerak karakter mengikuti aksi scene: berjalan, menunjuk, berpikir, bereaksi, melambai, dan ekspresi wajah. Ini animasi 2D prosedural.</p>
 
         <button class="btn primary big" id="btnGenerate" type="button" disabled>✨ Buat Preview Animasi dari Script Final</button>
         <div class="gen-status" id="genStatus"></div>
@@ -343,14 +350,14 @@
 
   <footer class="footer">MotionForge Pro 4.0 · semua proses berjalan di browser Anda · <a href="https://github.com/topics/motionforge-skill" target="_blank" rel="noopener">skill komunitas</a></footer>
 
-  <script src="vendor/mp4-muxer.js?v=20261207-ai-fallback5"></script>
-  <script src="js/data.js?v=20261207-ai-fallback5"></script>
-  <script src="js/skills.js?v=20261207-ai-fallback5"></script>
-  <script src="js/content.js?v=20261207-ai-fallback5"></script>
-  <script src="js/audio.js?v=20261207-ai-fallback5"></script>
-  <script src="js/engine.js?v=20261207-ai-fallback5"></script>
-  <script src="js/vo.js?v=20261207-ai-fallback5"></script>
-  <script src="js/export.js?v=20261207-ai-fallback5"></script>
-  <script src="js/app.js?v=20261207-ai-fallback5"></script>
+  <script src="vendor/mp4-muxer.js?v=20261207-visualfix1"></script>
+  <script src="js/data.js?v=20261207-visualfix1"></script>
+  <script src="js/skills.js?v=20261207-visualfix1"></script>
+  <script src="js/content.js?v=20261207-visualfix1"></script>
+  <script src="js/audio.js?v=20261207-visualfix1"></script>
+  <script src="js/engine.js?v=20261207-visualfix1"></script>
+  <script src="js/vo.js?v=20261207-visualfix1"></script>
+  <script src="js/export.js?v=20261207-visualfix1"></script>
+  <script src="js/app.js?v=20261207-visualfix1"></script>
 </body>
 </html>
