@@ -28,7 +28,8 @@ const DEFAULTS = {
   subPos: "bottom",
   subScale: 1,
   showProgress: true,
-  characterAnimation: true
+  characterAnimation: true,
+  animationMode: "hybrid"
 };
 
 const state = {
@@ -249,6 +250,8 @@ function project() {
   return {
     scenes: state.scenes,
     cues: state.cues,
+    topic: state.topic || $("topic").value || "",
+    animationMode: state.animationMode || "hybrid",
     theme: theme(),
     skill: skill(),
     duration: state.duration,
@@ -657,23 +660,40 @@ async function searchMediaFor(sc, query) {
 async function generate() {
   const topic = $("topic").value.trim();
   if (!topic) { $("topic").focus(); return; }
-  if (state.scenes.length && !confirm("Buat ulang semua scene dari topik? Scene yang ada akan diganti.")) return;
+  const useApprovedStoryboard = Boolean(
+    storyboardDraft && storyboardDraft.topic === topic &&
+    state.scenes.length >= 4 && $("approvedScript").value.trim()
+  );
+  if (state.scenes.length && !useApprovedStoryboard && !confirm("Buat ulang semua scene dari topik? Scene yang ada akan diganti.")) return;
   stop();
   state.topic = topic;
   MediaSearch.cache.clear();
   $("btnGenerate").disabled = true;
-  setStatus("Menyusun script…", "busy");
-  genStatus("⏳ Menyusun script…");
+  setStatus(useApprovedStoryboard ? "Menyiapkan storyboard yang disetujui…" : "Menyusun script…", "busy");
+  genStatus(useApprovedStoryboard ? "⏳ Memakai storyboard dan script yang sudah kamu setujui…" : "⏳ Menyusun script…");
   try {
-    const target = state.vo.buffer ? voLength() : state.autoDur ? 0 : Number(state.manualDur);
-    const res = await ScriptGenerator.generate({ topic, styleKey: state.theme, targetSec: target });
-    state.topicKeywords = res.topicKeywords || "";
+    let srcNote = "";
+    if (useApprovedStoryboard) {
+      // Jangan buang storyboard yang sudah disetujui lalu membuat naskah baru.
+      // Scene visual, aksi, kamera, dan prompt gambar harus tetap satu paket.
+      state.scenes = state.scenes.map(sc => ({
+        ...sc,
+        media: sc.media || { candidates: [], index: 0, query: "" }
+      }));
+      state.topicKeywords = state.scenes.map(sc => sc.keywords || "").filter(Boolean).join(" ").slice(0, 180);
+      srcNote = `✓ Storyboard ${storyboardDraft.providerLabel || storyboardDraft.model || "AI"} dipakai langsung; tidak dibuat ulang.`;
+    } else {
+      const target = state.vo.buffer ? voLength() : state.autoDur ? 0 : Number(state.manualDur);
+      const res = await ScriptGenerator.generate({ topic, styleKey: state.theme, targetSec: target });
+      state.topicKeywords = res.topicKeywords || "";
+      state.scenes = res.scenes.map(s => blankScene({
+        type: s.type, text: s.text, headline: s.headline, stat: s.stat || null, items: s.items || [],
+        keywords: s.keywords || "", imagePrompt: s.imagePrompt || "", animation: s.animation || "", shot: s.shot || ""
+      }));
+      srcNote = `✓ Naskah dibuat oleh ${res.label || res.providerLabel || res.model || "AI"}.`;
+    }
     state.characterReference = "";
     state.characterReferenceKey = "";
-    state.scenes = res.scenes.map(s => blankScene({
-      type: s.type, text: s.text, headline: s.headline, stat: s.stat || null, items: s.items || [],
-      keywords: s.keywords || "", imagePrompt: s.imagePrompt || "", animation: s.animation || "", shot: s.shot || ""
-    }));
     state.selected = 0;
     syncTimeline();
     state.time = Math.min(1.3, state.duration);
@@ -682,22 +702,16 @@ async function generate() {
     fillInspector();
     refreshFullScript();
     draw();
-    const srcNote = "✓ Storyboard dibuat oleh OpenRouter.";
     state.sourceInfo = srcNote;
-    const actionLabel = $("preferVideo").checked ? "Mencari klip video Pexels" : "Membuat gambar baru dengan Cloudflare FLUX";
+    const actionLabel = $("preferVideo").checked ? "Mencari klip video Pexels" : "Membuat ilustrasi 2D per scene dengan Cloudflare FLUX";
     genStatus(`${srcNote}<br>⏳ ${actionLabel} untuk ${state.scenes.length} scene…`);
     setStatus(`${actionLabel}…`, "busy");
 
-    // FLUX Schnell does not support image-reference conditioning; avoid generating a reference sheet that would not be used.
-    state.characterReference = "";
-    state.characterReferenceKey = "";
-
-    // Generate per-shot images in a small worker pool to respect API/browser limits.
     let next = 0, found = 0;
     const work = async () => {
       while (next < state.scenes.length) {
         const sc = state.scenes[next++];
-        const had = sc.media.candidates.slice();
+        const had = (sc.media?.candidates || []).slice();
         await searchMediaFor(sc);
         if (had.length) sc.media.candidates = [...had, ...sc.media.candidates.filter(c => !had.some(h => h.url === c.url))];
         if (sc.media.candidates.length) found++;
@@ -705,8 +719,8 @@ async function generate() {
     };
     await Promise.all([work(), work(), work()]);
     const failed = state.scenes.filter(sc => sc.media?.error).length;
-    genStatus(`${srcNote}<br>${found === state.scenes.length ? "✓" : "⚠"} Gambar tersedia untuk ${found}/${state.scenes.length} scene.${failed ? ` ${failed} scene gagal; buka tiap scene untuk melihat error Cloudflare FLUX.` : ""}`);
-    setStatus(failed ? `Selesai sebagian · ${found}/${state.scenes.length} gambar` : `Siap · ${state.scenes.length} scene · ${state.duration.toFixed(1)} dtk`, failed ? "error" : "");
+    genStatus(`${srcNote}<br>${found === state.scenes.length ? "✓" : "⚠"} Ilustrasi/klip tersedia untuk ${found}/${state.scenes.length} scene.${failed ? ` ${failed} scene gagal; buka tiap scene untuk melihat detail error media.` : ""}`);
+    setStatus(failed ? `Selesai sebagian · ${found}/${state.scenes.length} visual` : `Siap · ${state.scenes.length} scene · ${state.duration.toFixed(1)} dtk`, failed ? "error" : "");
     fillInspector();
 
     if (ApiKeys.values.freesound) {
@@ -837,6 +851,10 @@ async function generate() {
 $("btnGenerate").addEventListener("click", generate);
 if ($("characterAnimation")) $("characterAnimation").addEventListener("change", e => {
   state.characterAnimation = e.target.checked; requestDraw(); saveSoon();
+});
+if ($("animationMode")) $("animationMode").addEventListener("change", e => {
+  state.animationMode = ["hybrid", "full2d", "static"].includes(e.target.value) ? e.target.value : "hybrid";
+  requestDraw(); saveSoon();
 });
 
 /* ------------------------------------------------------------------ */
@@ -1583,7 +1601,7 @@ function serialize() {
     topic: state.topic, theme: state.theme, skillId: state.skillId, aspect: state.aspect,
     autoDur: state.autoDur, manualDur: state.manualDur, beatSync: state.beatSync,
     musicOn: state.musicOn, musicVol: state.musicVol, sfxOn: state.sfxOn,
-    sfxStyle: state.sfxStyle, sfxVol: state.sfxVol, characterAnimation: state.characterAnimation,
+    sfxStyle: state.sfxStyle, sfxVol: state.sfxVol, characterAnimation: state.characterAnimation, animationMode: state.animationMode,
     characterReferenceKey: state.characterReferenceKey,
     brand: state.brand, subPos: state.subPos, subScale: state.subScale, showProgress: state.showProgress,
     topicKeywords: state.topicKeywords,
@@ -1596,7 +1614,7 @@ function serialize() {
       const chosenUrl = (!curCand || curCand.local || String(curCand.url).startsWith("data:")) ? null : curCand.url;
       return {
         id: sc.id, type: sc.type, text: sc.text, headline: sc.headline, kicker: sc.kicker, stat: sc.stat, items: sc.items,
-        keywords: sc.keywords, imagePrompt: sc.imagePrompt, animation: sc.animation || "", shot: sc.shot || "", durLock: sc.durLock,
+        keywords: sc.keywords, imagePrompt: sc.imagePrompt, animation: sc.animation || "", shot: sc.shot || "", beat: sc.beat || "", sfxCue: sc.sfxCue || "", durLock: sc.durLock,
         media: sc.media ? { candidates: validCands, index: Math.max(0, sc.media.index || 0), query: sc.media.query, chosen: chosenUrl, chosenAssetKey: curCand?.assetKey || "" } : null
       };
     })
@@ -1605,7 +1623,7 @@ function serialize() {
 
 async function restore(d) {
   if (!d || typeof d !== "object") return;
-  for (const k of ["topic", "theme", "skillId", "aspect", "autoDur", "manualDur", "beatSync", "musicOn", "musicVol", "sfxOn", "sfxStyle", "sfxVol", "subPos", "subScale", "showProgress", "topicKeywords", "characterAnimation", "characterReferenceKey"]) {
+  for (const k of ["topic", "theme", "skillId", "aspect", "autoDur", "manualDur", "beatSync", "musicOn", "musicVol", "sfxOn", "sfxStyle", "sfxVol", "subPos", "subScale", "showProgress", "topicKeywords", "characterAnimation", "animationMode", "characterReferenceKey"]) {
     if (d[k] !== undefined) state[k] = d[k];
   }
   if (!STYLE_PRESETS[state.theme]) state.theme = DEFAULTS.theme;
@@ -1614,7 +1632,7 @@ async function restore(d) {
     const sc = blankScene({
       id: s.id || newId(), type: SCENE_TYPES[s.type] ? s.type : "point", text: String(s.text || ""), headline: String(s.headline || ""),
       kicker: String(s.kicker || ""), stat: s.stat || null, items: Array.isArray(s.items) ? s.items : [],
-      keywords: String(s.keywords || ""), imagePrompt: String(s.imagePrompt || ""), animation: String(s.animation || ""), shot: String(s.shot || ""), durLock: Number(s.durLock) || null
+      keywords: String(s.keywords || ""), imagePrompt: String(s.imagePrompt || ""), animation: String(s.animation || ""), shot: String(s.shot || ""), beat: String(s.beat || ""), sfxCue: String(s.sfxCue || ""), durLock: Number(s.durLock) || null
     });
     if (s.media && Array.isArray(s.media.candidates)) {
       const cands = s.media.candidates.filter(c => c && (/^https?:/.test(c.url) || c.assetKey));
@@ -1659,6 +1677,7 @@ function syncControls() {
   $("watermark").checked = state.brand.watermark;
   $("showProgress").checked = state.showProgress;
   if ($("characterAnimation")) $("characterAnimation").checked = state.characterAnimation !== false;
+  if ($("animationMode")) $("animationMode").value = state.animationMode || "hybrid";
   $("subPos").value = state.subPos;
   $("subScale").value = String(state.subScale);
 }
