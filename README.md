@@ -1,19 +1,34 @@
 # MotionForge Pro 4.0
 
-Research-first short-video production studio.
+Browser-based short-video motion graphics studio.
 
 ## Production flow
-Topic → Deep Research (Gemini Google Search grounding) → Storyboard → Script review/upload → Music recommendation & upload → Freesound SFX discovery → Visual preview → Social captions → Render.
 
-## Setup
+Topic → AI storyboard → script review/upload → visual generation (Cloudflare Workers AI · FLUX) or Pexels clips → music/SFX/voice-over → social captions → MP4 render.
+
+## AI provider configuration
+
 1. Deploy the repository to GitHub Pages.
-2. Open the API tab and add a Gemini API key.
-3. Add the Cloudflare Worker URL for FLUX image generation if you use generated image assets.
-4. Add a Freesound API key to search and preview SFX assets.
-5. Research a topic, inspect its sources, create a storyboard, then edit/paste/upload the final script before generating the visual preview.
+2. Open the **API** tab in MotionForge.
+3. Add an **OpenRouter API key** as the primary text-generation provider.
+4. Add a **Gemini API key** as the automatic fallback provider. Gemini is used when OpenRouter is unavailable, returns an API error, returns empty content, or produces invalid/incomplete JSON.
+5. Click **Simpan kunci**, then test each provider separately.
+6. Add the Cloudflare Worker URL for FLUX image generation. FLUX is a separate image service and does not use either text API key.
+
+API keys are stored in the browser's local storage. They are not committed to this repository. Never put API keys in source files or public GitHub commits.
+
+### Gemini fallback model
+
+The fallback currently uses `gemini-3.5-flash-lite` through the Gemini Developer API `generateContent` REST endpoint. Model availability, quotas, and free-tier eligibility are controlled by Google and may change.
+
+## Cloudflare FLUX Worker
+
+Deploy `cloudflare-worker/worker.js` with the included `wrangler.toml`. Confirm the Workers AI binding is named `AI` and that `ALLOWED_ORIGIN` matches the exact GitHub Pages origin. Paste the deployed Worker URL into MotionForge's API tab.
 
 ## Audio notes
-Music recommendations link to external catalogs. Verify each track's license and attribution requirements, then upload the selected track in the Audio tab. Freesound is used for SFX discovery, not background music. Freesound search results can be previewed and opened at their source pages; they are not yet automatically inserted as timeline audio clips. Existing procedural SFX and local music upload remain supported.
 
-## QA
-Run `node --check` on each JavaScript file. Browser-level testing with real Gemini, Cloudflare, and Freesound credentials is required before production use.
+Music recommendations link to external catalogs. Verify each track's license and attribution requirements, then upload the selected track in the Audio tab. Freesound is used for SFX discovery, not background music. Freesound results can be previewed and opened at their source pages; they are not automatically inserted as timeline audio clips. Procedural SFX and local music upload remain supported.
+
+## Quality checks
+
+The GitHub Actions workflow runs JavaScript syntax checks and static integration checks on pushes and pull requests. This cannot replace live browser tests: verify OpenRouter, Gemini fallback, Cloudflare FLUX, audio playback, and MP4 export with valid credentials in the deployed browser.
