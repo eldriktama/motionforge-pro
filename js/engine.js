@@ -649,7 +649,7 @@ const Engine = {
       quote: this.sceneQuote, media: this.sceneMedia, cta: this.sceneCta
     }[type] || this.scenePoint;
     fn.call(this, c, env, S);
-    if (!env.full2D && env.P.animationMode !== "static" && env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
+    if (env.P.animationMode !== "static" && env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
     // Lapisan efek khusus tema/skill: berbeda secara perilaku, bukan hanya warna.
     this.drawThemeFX(c, env, S);
     c.restore();
@@ -1081,61 +1081,7 @@ const Engine = {
       c.beginPath(); c.arc(px + Math.cos(a) * rr, py + Math.sin(a) * rr * .62, u * .0045, 0, Math.PI * 2); c.fill();
     }
     c.globalAlpha = 1;
-    // Animated 2D character: articulated limbs, anticipation, squash/stretch,
-    // eye blinks and scene-dependent run/jump/talk/reaction cycle.
-    const action = `${S.sc.animation || ""} ${S.sc.type || ""}`.toLowerCase();
-    const jump = /hook|cta|surprise|shock|jump|loncat|kaget|terkejut/.test(action);
-    const run = /run|lari|walk|berjalan|point|media/.test(action) && !jump;
-    const react = /hook|stat|shock|surprise|kaget|terkejut/.test(action);
-    const think = /quote|think|pikir|renung/.test(action);
-    const point = /point|list|menunjuk|pointing/.test(action);
-    const wave = /cta|wave|melambai/.test(action);
-    const cycle = t * (run ? 8.5 : 3.1) + seed % 8;
-    const stride = Math.sin(cycle), airborne = jump ? Math.max(0, Math.sin(t * 3.4 + seed)) : run ? Math.abs(stride) * .12 : 0;
-    const bob = Math.sin(t * 3.2 + seed) * u * .008;
-    const ax = w * (S.idx % 2 ? .29 : .71) + Math.sin(t * (run ? 1.8 : .65) + seed) * u * (run ? .035 : .012);
-    const ay = floorY - airborne * u * .12 + bob;
-    const actorScale = u * (env.portrait ? .00082 : .00072);
-    c.save(); c.translate(ax, ay); c.scale(actorScale, actorScale);
-    c.scale(1 + Math.abs(stride) * (run ? .07 : .025), 1 - Math.abs(stride) * (run ? .06 : .02));
-    const skin="#f0b58e", hair="#272338", shirt=accent, pants="#26354b";
-    const line=(x1,y1,x2,y2,width,color)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";c.lineJoin="round";c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();};
-    const ellipse=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
-    // legs and shoes
-    const leg1=stride*(run?34:7), leg2=-leg1;
-    line(-18,-112,-25+leg1*.45,-58,18,pants); line(-25+leg1*.45,-58,-30+leg1,-9,14,pants);
-    line(18,-112,25+leg2*.45,-58,18,pants); line(25+leg2*.45,-58,30+leg2,-9,14,pants);
-    line(-30+leg1,-9,-4+leg1,-7,14,"#171b29"); line(30+leg2,-9,55+leg2,-7,14,"#171b29");
-    // torso, neck, swinging arms
-    c.fillStyle=shirt; c.beginPath(); c.moveTo(-42,-218); c.quadraticCurveTo(-53,-194,-45,-126); c.quadraticCurveTo(0,-108,45,-126); c.quadraticCurveTo(53,-194,42,-218); c.quadraticCurveTo(0,-239,-42,-218); c.fill();
-    c.fillStyle=skin;c.fillRect(-9,-242,18,25);
-    const arm=run?stride*30:Math.sin(t*2.2+seed)*12;
-    if (react) {
-      line(-39,-207,-72,-246,16,shirt); line(-72,-246,-84,-276,12,skin);
-      line(39,-207,72,-246,16,shirt); line(72,-246,84,-276,12,skin);
-    } else if (think) {
-      line(-39,-207,-62,-171,16,shirt); line(-62,-171,-32,-151,12,skin);
-      line(39,-207,58,-238,16,shirt); line(58,-238,30,-270,12,skin);
-    } else if (point) {
-      line(-39,-207,-66-arm*.2,-169,16,shirt); line(-66-arm*.2,-169,-73,-134,12,skin);
-      line(39,-207,78,-224,16,shirt); line(78,-224,112,-230,12,skin);
-    } else if (wave) {
-      line(-39,-207,-66,-169,16,shirt); line(-66,-169,-70,-134,12,skin);
-      line(39,-207,65,-246,16,shirt); line(65,-246,72,-290-Math.sin(t*8)*8,12,skin);
-    } else {
-      line(-39,-207,-64-arm*.35,-166,16,shirt); line(-64-arm*.35,-166,-67-arm,-126,12,skin);
-      line(39,-207,62+arm*.35,-170,16,shirt); line(62+arm*.35,-170,68+arm,-132,12,skin);
-    }
-    // head and readable expression
-    ellipse(0,-276,43,48,skin); c.fillStyle=hair;c.beginPath();c.arc(0,-291,44,Math.PI,Math.PI*2);c.lineTo(41,-277);c.quadraticCurveTo(18,-305,3,-284);c.quadraticCurveTo(-16,-264,-40,-280);c.closePath();c.fill();
-    const blink=Math.sin(t*2.4+seed)>0.985;
-    if(blink){line(-17,-279,-7,-279,4,"#30252a");line(8,-279,18,-279,4,"#30252a");} else {ellipse(-12,-280,3.5,5,"#30252a");ellipse(13,-280,3.5,5,"#30252a");}
-    c.strokeStyle="#9b514c";c.lineWidth=3;c.beginPath();
-    if (react) c.arc(1,-258,7,0,Math.PI*2); else if (jump) c.arc(1,-258,9,0,Math.PI); else c.arc(1,-258,9,0.15,Math.PI-.15);
-    c.stroke();
-    // hand accents, cheek blush and body shadow
-    ellipse(-25,-258,5,3,"rgba(230,100,120,.38)");ellipse(26,-258,5,3,"rgba(230,100,120,.38)");
-    c.restore();
+    // The shared character rig is composited by drawScene after this illustrated set.
     // Topic-specific action burst on scene changes; animation is continuous, not a still overlay.
     const impact = Math.max(0, 1 - t / .42) * (0.35 + env.energy * .65);
     if (impact > .01) {
@@ -1236,7 +1182,13 @@ const Engine = {
     }
     const md = MediaStore.forScene(S.sc);
     const [x, y, bw, bh] = box;
-    if (!md) return false;
+    if (!md) {
+      // If an external illustration is unavailable, keep the shot visually rich:
+      // draw the topic-aware procedural set, then let drawScene add the shared rig.
+      this.drawBackground(c, env, S, S.lt, S.prog);
+      if (env.P.animationMode === "hybrid") this.drawFull2DStory(c, env, S);
+      return true;
+    }
     const motion = opts.motion || env.skill.mediaMotion || "kenburns";
     const p = R.clamp((S.lt + 0.5) / (S.dur + 1));
     const dir = S.seed % 2 ? 1 : -1;
