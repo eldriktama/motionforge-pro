@@ -768,10 +768,10 @@ function recommendMusic(topic, researchText) {
 $("btnResearch").addEventListener("click", async () => {
   const topic = $("topic").value.trim(); if (!topic) { $("topic").focus(); return; }
   $("btnResearch").disabled = true; $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
-  $("researchStatus").textContent = "⏳ Menyiapkan riset berbasis sumber dan pemeriksaan silang…"; setStatus("Verified Research berjalan…", "busy");
+  $("researchStatus").textContent = "⏳ Menyiapkan riset web berbasis sumber…"; setStatus("Verified Research berjalan…", "busy");
   try {
     researchDossier = await VerifiedResearchEngine.run(topic, message => { $("researchStatus").textContent = message; }); state.topic = topic;
-    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Pemeriksaan silang selesai. ${researchDossier.sources.length} sumber web terdeteksi. Tinjau status klaim dan sumber sebelum lanjut.`;
+    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Riset selesai. ${researchDossier.sources.length} tautan sumber ditemukan. Tinjau dukungan setiap klaim sebelum lanjut.`;
     $("btnStoryboard").disabled = false; recommendMusic(topic, researchDossier.text); setStatus("Riset selesai · siap membuat storyboard");
   } catch(err) { $("researchStatus").textContent = `✗ ${err.message}`; setStatus("Verified Research gagal", "error"); }
   finally { $("btnResearch").disabled = false; }
