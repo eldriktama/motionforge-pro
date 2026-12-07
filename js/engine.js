@@ -467,7 +467,7 @@ const Engine = {
     const env = { t, w, h, u, look, skill: P.skill, P, energy: P.skill.energy ?? 0.5,
       portrait: h > w * 1.15, landscape: w > h * 1.15,
       // MotionForge 3.4: full 2D animation replaces still-image scene media.
-      full2D: P.animationMode !== "static" };
+      full2D: P.animationMode === "full2d" };
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
@@ -649,7 +649,7 @@ const Engine = {
       quote: this.sceneQuote, media: this.sceneMedia, cta: this.sceneCta
     }[type] || this.scenePoint;
     fn.call(this, c, env, S);
-    if (!env.full2D && env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
+    if (!env.full2D && env.P.animationMode !== "static" && env.P.characterAnimation !== false) this.drawAnimatedCharacter(c, env, S);
     // Lapisan efek khusus tema/skill: berbeda secara perilaku, bukan hanya warna.
     this.drawThemeFX(c, env, S);
     c.restore();
@@ -912,10 +912,14 @@ const Engine = {
     const scale = u * 0.00078;
     const cx = w * (side > 0 ? 0.79 : 0.21);
     const ground = h * 0.88;
-    const action = String(S.sc.animation || "").toLowerCase();
-    const walk = /walk|run|lari|berjalan|melangkah/.test(action) || (!action && (S.sc.type === "media" || S.sc.type === "point"));
-    const react = /react|shock|surprise|terkejut|kaget|menoleh/.test(action) || (!action && (S.sc.type === "hook" || S.sc.type === "stat"));
-    const gestureMode = /point|pointing|menunjuk|gesture|melambaikan|angkat|angkat tangan/.test(action);
+    const action = `${S.sc.animation || ""} ${S.sc.beat || ""} ${S.sc.headline || ""} ${S.sc.text || ""}`.toLowerCase();
+    const walk = /walk|run|lari|berjalan|melangkah|mengejar|kabur/.test(action) || (!action && (S.sc.type === "media" || S.sc.type === "point"));
+    const react = /react|shock|surprise|terkejut|kaget|menoleh|tak percaya|tidak percaya/.test(action) || (!action && (S.sc.type === "hook" || S.sc.type === "stat"));
+    const think = /think|thinking|berpikir|memikirkan|merenung|bingung|overthinking|menganalisis/.test(action) || S.sc.type === "quote";
+    const sad = /sad|sedih|menangis|kecewa|kehilangan|cemas|takut/.test(action);
+    const celebrate = /celebrate|merayakan|senang|bahagia|tertawa|menang|berhasil|sukses|hore/.test(action);
+    const gestureMode = /point|pointing|menunjuk|gesture|melambaikan|angkat|angkat tangan|menjelaskan/.test(action);
+    const wave = /wave|melambai|dadah|sampai jumpa|follow|komentar/.test(action) || S.sc.type === "cta";
     const cycle = t * (walk ? 7.2 : 2.4) + seed % 6;
     const stride = walk ? Math.sin(cycle) : Math.sin(cycle) * 0.08;
     const bounce = walk ? Math.abs(Math.sin(cycle)) * u * 0.008 : Math.sin(t * 2.1 + seed) * u * 0.004;
@@ -939,11 +943,20 @@ const Engine = {
     c.fillStyle=skin; c.fillRect(-10,-244,20,24);
     // Arms: scene-aware gesture / walk swing
     const armSwing = walk ? stride * 22 : Math.sin(t * 2.5 + seed) * 8;
-    const gesture = (react || gestureMode) ? Math.max(0, Math.sin(t * 2.0 + seed)) * (gestureMode ? 38 : 25) : 0;
-    line(-40,-211,-65-armSwing*0.35,-169,17,shirt);
-    line(-65-armSwing*0.35,-169,-62-armSwing,-127,13,skin);
-    line(40,-211,64+gesture,-180-gesture,17,shirt);
-    line(64+gesture,-180-gesture,72+gesture,-143-gesture,13,skin);
+    const gesture = (react || gestureMode || celebrate || wave) ? Math.max(0, Math.sin(t * 2.0 + seed)) * (celebrate ? 52 : wave ? 46 : gestureMode ? 38 : 25) : 0;
+    if (think) {
+      line(-40,-211,-66-armSwing*.2,-169,17,shirt); line(-66-armSwing*.2,-169,-62,-130,13,skin);
+      line(40,-211,58,-238,17,shirt); line(58,-238,25,-270,13,skin);
+    } else if (sad) {
+      line(-40,-211,-56,-171,17,shirt); line(-56,-171,-48,-132,13,skin);
+      line(40,-211,56,-171,17,shirt); line(56,-171,49,-132,13,skin);
+    } else if (celebrate || wave || react || gestureMode) {
+      line(-40,-211,-65-armSwing*.25,-169,17,shirt); line(-65-armSwing*.25,-169,-62-armSwing,-127,13,skin);
+      line(40,-211,64+gesture,-180-gesture,17,shirt); line(64+gesture,-180-gesture,72+gesture,-143-gesture,13,skin);
+    } else {
+      line(-40,-211,-65-armSwing*.35,-169,17,shirt); line(-65-armSwing*.35,-169,-62-armSwing,-127,13,skin);
+      line(40,-211,64-armSwing*.25,-180,17,shirt); line(64-armSwing*.25,-180,72-armSwing,-143,13,skin);
+    }
     // Head
     ellipse(0,-276,42,48,skin);
     // Hair cap and fringe
@@ -952,7 +965,16 @@ const Engine = {
     const eyeY=-280, eyeShift=side*2;
     if (blink) { line(-17,eyeY, -7,eyeY,4,"#30252A"); line(8,eyeY,18,eyeY,4,"#30252A"); }
     else { ellipse(-12+eyeShift,eyeY,3.4,5,"#30252A"); ellipse(13+eyeShift,eyeY,3.4,5,"#30252A"); }
-    c.strokeStyle="#A85F54"; c.lineWidth=3; c.beginPath(); c.arc(1,-258,9,0.15,Math.PI-0.15); c.stroke();
+    c.strokeStyle="#A85F54"; c.lineWidth=3; c.beginPath();
+    if (react) c.arc(1,-258,8,0,Math.PI*2);
+    else if (sad) c.arc(1,-249,10,Math.PI+0.15,Math.PI*2-0.15);
+    else if (celebrate) c.arc(1,-264,11,0.12,Math.PI-0.12);
+    else c.arc(1,-258,9,0.15,Math.PI-0.15);
+    c.stroke();
+    if (react || sad) {
+      c.strokeStyle="#30252A"; c.lineWidth=3; c.lineCap="round";
+      c.beginPath(); c.moveTo(-18,-292); c.lineTo(-7,-296); c.moveTo(8,-296); c.lineTo(19,-292); c.stroke();
+    }
     // Small highlights and outline accents
     ellipse(-26,-260,5,3,"rgba(220,115,112,.35)"); ellipse(27,-260,5,3,"rgba(220,115,112,.35)");
     c.restore();
