@@ -10,10 +10,10 @@ const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m => m[1]);
 const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
 assert.deepEqual([...new Set(duplicates)], [], `Duplicate HTML IDs: ${[...new Set(duplicates)].join(", ")}`);
 
-for (const id of ["keyOpenRouter", "keyGemini", "keyCloudflareWorker", "btnSaveKeys", "btnTestOpenRouter", "btnTestGemini", "btnTestCloudflareImage", "keyStatus"]) {
+for (const id of ["keyOpenRouter", "keyGemini", "keyCloudflareWorker", "btnSaveKeys", "btnTestOpenRouter", "btnTestGemini", "btnTestAIRouter", "btnTestCloudflareImage", "keyStatus"]) {
   assert(ids.includes(id), `Missing required API UI element: #${id}`);
 }
-for (const id of ["btnTestOpenRouter", "btnTestGemini", "btnTestCloudflareImage", "btnSaveKeys"]) {
+for (const id of ["btnTestOpenRouter", "btnTestGemini", "btnTestAIRouter", "btnTestCloudflareImage", "btnSaveKeys"]) {
   assert(app.includes(`$("` + id + `").addEventListener`), `Missing app handler for #${id}`);
 }
 assert(content.includes("const OpenRouterAPI"), "OpenRouter client missing");
