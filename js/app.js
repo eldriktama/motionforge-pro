@@ -792,7 +792,7 @@ $("btnStoryboard").addEventListener("click", async () => {
     $("storyboardOutput").textContent = rows; $("storyboardOutput").hidden = false;
     state.scenes = storyboardDraft.scenes.map((sc,i)=>blankScene({
       type:i===0?"hook":i===storyboardDraft.scenes.length-1?"cta":"point", text:String(sc.narration||""), headline:String(sc.headline||""),
-      keywords:String(sc.keywords_en||""), imagePrompt:String(sc.image_prompt||sc.visual||""), shot:String(sc.camera||"wide"),
+      keywords:String(sc.keywords_en||""), imagePrompt:String(sc.image_prompt||[sc.environment,sc.visual].filter(Boolean).join(". ")), shot:String(sc.camera||"wide"),
       animation:[sc.character_action,sc.environment,sc.visual,sc.fx].filter(Boolean).join("; "), beat:sc.beat||"", sfxCue:sc.sfx||""
     }));
     state.selected=0; syncTimeline(); state.time=0; renderTimeline(); fillInspector(); refreshFullScript(); draw();
