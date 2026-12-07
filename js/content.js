@@ -7,11 +7,12 @@
 
 const ApiKeys = {
   KEY: "motionforge_api_keys_v2",
-  values: { openrouter: "", cloudflareWorker: "", pexels: "", pixabay: "", freesound: "" },
+  values: { openrouter: "", gemini: "", cloudflareWorker: "", pexels: "", pixabay: "", freesound: "" },
   load() {
     try {
       const d = JSON.parse(localStorage.getItem(this.KEY) || localStorage.getItem("motionforge_api_keys_v1") || "{}");
       this.values.openrouter = String(d.openrouter || "");
+      this.values.gemini = String(d.gemini || d.geminiApiKey || "");
       this.values.cloudflareWorker = String(d.cloudflareWorker || "").trim();
       this.values.pexels = String(d.pexels || d.pexelsKey || "");
       this.values.pixabay = String(d.pixabay || d.pixabayKey || "");
@@ -99,6 +100,67 @@ const OpenRouterAPI = {
     if (first >= 0 && last > first) return JSON.parse(cleaned.slice(first, last + 1));
     throw new Error("Respons OpenRouter bukan JSON valid. Coba generate ulang.");
   }
+};
+
+/* ---------------- Gemini fallback + provider router ---------------- */
+const GeminiAPI = {
+  MODEL: "gemini-3.5-flash-lite",
+  async chat(prompt, options = {}) {
+    const key = String(ApiKeys.values.gemini || "").trim();
+    if (!key) throw new Error("Gemini API key belum diisi.");
+    const model = options.model || this.MODEL;
+    const generationConfig = {
+      temperature: options.temperature ?? 0.7,
+      maxOutputTokens: options.maxTokens || 7000
+    };
+    if (options.json) generationConfig.responseMimeType = "application/json";
+    const data = await fetchJsonTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: String(prompt || "") }] }],
+          generationConfig
+        })
+      },
+      options.timeoutMs || 60000
+    );
+    const candidate = data?.candidates?.[0];
+    const parts = candidate?.content?.parts || [];
+    const reply = parts.filter(p => typeof p?.text === "string" && !p.thought).map(p => p.text).join("").trim();
+    if (!reply) {
+      const reason = candidate?.finishReason || data?.promptFeedback?.blockReason || "respons kandidat kosong";
+      throw new Error(`Gemini tidak menghasilkan teks (${reason}).`);
+    }
+    return { text: reply, model, usage: data?.usageMetadata || null, finishReason: candidate?.finishReason || null };
+  }
+};
+
+const AITextRouter = {
+  async chat(prompt, options = {}) {
+    const failures = [];
+    if (String(ApiKeys.values.openrouter || "").trim()) {
+      try {
+        const result = await OpenRouterAPI.chat(prompt, options);
+        return { ...result, provider: "OpenRouter", providerLabel: `OpenRouter · ${result.model}` };
+      } catch (error) {
+        failures.push(`OpenRouter: ${error?.message || error}`);
+        console.warn("OpenRouter gagal; mencoba Gemini fallback.", error);
+      }
+    } else failures.push("OpenRouter: API key belum diisi");
+    if (String(ApiKeys.values.gemini || "").trim()) {
+      try {
+        const result = await GeminiAPI.chat(prompt, options);
+        return { ...result, provider: "Gemini", providerLabel: `Gemini · ${result.model}`, fallbackUsed: true };
+      } catch (error) {
+        failures.push(`Gemini: ${error?.message || error}`);
+        console.error("Gemini fallback juga gagal.", error);
+      }
+    } else failures.push("Gemini: API key belum diisi");
+    throw new Error(`Semua AI teks gagal. ${failures.join(" | ")}`);
+  },
+  parseJSON(text) { return OpenRouterAPI.parseJSON(text); }
 };
 
 /* ------------------------------------------------------------------ */
@@ -214,13 +276,13 @@ const ScriptGenerator = {
 
   async generateRaw({ topic, styleKey, targetSec }) {
     const sceneCount = this.sceneCountFor(targetSec);
-    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi. Buka tab API, masukkan key, lalu simpan.");
-    const r = await this.fromOpenRouter(topic, styleKey, sceneCount, targetSec);
+    if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini pada tab API.");
+    const r = await this.fromAI(topic, styleKey, sceneCount, targetSec);
     if (!r || r.scenes.length < 3) throw new Error("OpenRouter mengembalikan storyboard yang tidak lengkap. Coba generate ulang.");
     return r;
   },
 
-  async fromOpenRouter(topic, styleKey, sceneCount, targetSec) {
+  async fromAI(topic, styleKey, sceneCount, targetSec) {
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const prompt =
       `Kamu penulis naskah video pendek (Reels/Shorts) berbahasa Indonesia.\n` +
@@ -231,8 +293,8 @@ const ScriptGenerator = {
       `Jangan mengarang angka, tanggal, kutipan, statistik, sumber, atau tuduhan. Tandai detail terbaru yang belum pasti sebagai "perlu verifikasi". Untuk kontroversi, gunakan bahasa netral dan bedakan dugaan dari fakta.\n` +
       `Untuk tiap scene berikan text, headline, keywords_en, image_prompt (35–60 kata bahasa Inggris, tanpa teks), animation, shot, type (hook/point/stat/list/quote/media/cta), value (jika stat), items (jika list).\n` +
       `Balas JSON saja: {"title":"...","scenes":[{"type":"...","text":"...","headline":"...","keywords_en":"...","image_prompt":"...","animation":"...","shot":"...","value":"...","items":["..."]}]}`;
-    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000 });
-    const json = OpenRouterAPI.parseJSON(response.text);
+    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.8, maxTokens: 7000, timeoutMs: 60000 });
+    const json = AITextRouter.parseJSON(response.text);
     const scenes = (json.scenes || []).map(s => ({
       text: String(s.text || "").replace(/\s+/g, " ").trim().slice(0, 240),
       headline: String(s.headline || "").trim().slice(0, 44),
@@ -241,11 +303,11 @@ const ScriptGenerator = {
       animation: String(s.animation || "").trim().slice(0, 180),
       shot: String(s.shot || "").trim().slice(0, 80),
       type: String(s.type || "").toLowerCase(),
-      source: "openrouter",
+      source: response.provider.toLowerCase(),
       valueText: String(s.value || "").slice(0, 24),
       items: Array.isArray(s.items) ? s.items.map(x => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 5) : []
     })).filter(s => s.text);
-    return { source: "openrouter", label: `OpenRouter (${response.model})`, scenes, topicKeywords: scenes[0]?.keywords || "" };
+    return { source: response.provider.toLowerCase(), label: response.providerLabel, provider: response.provider, model: response.model, fallbackUsed: !!response.fallbackUsed, scenes, topicKeywords: scenes[0]?.keywords || "" };
   },
 
   fromTemplate(topic, styleKey) {
@@ -270,7 +332,7 @@ const ScriptGenerator = {
 
 const StoryboardDirector = {
   async generate(topic, styleKey, targetSec) {
-    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi.");
+    if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini pada tab API.");
     const style = STYLE_PRESETS[styleKey] || STYLE_PRESETS.brainrotUniverse;
     const count = Math.max(6, Math.min(24, Math.round((targetSec || 60) / 3)));
     const prompt = `Bertindak sebagai sutradara storyboard video pendek berbahasa Indonesia.
@@ -281,10 +343,10 @@ BUAT ${count} SCENE.
 Tidak perlu riset web. Jangan mengarang angka, tanggal, kutipan, sumber, statistik, atau tuduhan. Untuk informasi terbaru yang belum pasti, tulis "perlu verifikasi". Bedakan fakta, interpretasi, dan dramatisasi. Jika topik kontroversial, gunakan bahasa netral.
 Alur wajib: hook kuat, konteks, konflik/pertanyaan, penjelasan bertahap, payoff, CTA yang mengajak komentar/follow secara kreatif. Tiap scene punya aksi fisik berbeda dan narasi 7–20 kata.
 Balas JSON saja dengan struktur {"title":"...","scenes":[{"beat":"...","visual":"aksi konkret","character_action":"aksi karakter 2D","environment":"aksi lingkungan","camera":"arah kamera","fx":"efek visual","sfx":"suara aksi","narration":"narasi Indonesia","headline":"maksimal 4 kata","keywords_en":"2-4 kata Inggris","image_prompt":"art direction tanpa teks"}]}`;
-    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000 });
-    const obj = OpenRouterAPI.parseJSON(response.text);
+    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.7, maxTokens: 7000, timeoutMs: 60000 });
+    const obj = AITextRouter.parseJSON(response.text);
     if (!Array.isArray(obj.scenes) || obj.scenes.length < 4) throw new Error("Storyboard dari OpenRouter terlalu pendek atau tidak lengkap.");
-    return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model };
+    return { title: obj.title || topic, scenes: obj.scenes.slice(0, 30), model: response.model, provider: response.provider, providerLabel: response.providerLabel, fallbackUsed: !!response.fallbackUsed };
   }
 };
 
