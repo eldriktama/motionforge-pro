@@ -1365,6 +1365,41 @@ $("btnTestOpenRouter").addEventListener("click", async () => {
   } finally { btn.disabled = false; }
 });
 
+$("btnTestGemini").addEventListener("click", async () => {
+  const key = String($("keyGemini").value || "").trim();
+  if (!key) { $("keyStatus").textContent = "Masukkan Gemini API key terlebih dahulu."; return; }
+  const btn = $("btnTestGemini"); btn.disabled = true;
+  $("keyStatus").textContent = "Menguji Gemini cadangan · gemini-3.5-flash-lite…";
+  try {
+    const response = await fetchJsonTimeout(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: "Reply with exactly: MOTIONFORGE_GEMINI_OK" }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 32 }
+        })
+      },
+      45000
+    );
+    const reply = (response?.candidates?.[0]?.content?.parts || [])
+      .filter(part => typeof part?.text === "string" && !part.thought)
+      .map(part => part.text).join("").trim();
+    if (!reply) {
+      const reason = response?.candidates?.[0]?.finishReason || response?.promptFeedback?.blockReason || "respons kosong";
+      throw new Error(`Gemini merespons tanpa teks: ${reason}`);
+    }
+    ApiKeys.values.gemini = key;
+    ApiKeys.save();
+    $("keyStatus").textContent = `✓ Gemini cadangan aktif · gemini-3.5-flash-lite · respons: “${reply.slice(0, 80)}”. Key tersimpan lokal.`;
+  } catch (err) {
+    const status = err?.status ? ` (HTTP ${err.status})` : "";
+    $("keyStatus").textContent = `✗ Gemini gagal${status}: ${String(err?.message || err).slice(0, 500)}`;
+    console.error("Gemini connection test failed:", err);
+  } finally { btn.disabled = false; }
+});
+
 $("btnTestCloudflareImage").addEventListener("click", async () => {
   ApiKeys.values.cloudflareWorker = $("keyCloudflareWorker").value.trim();
   ApiKeys.save();
