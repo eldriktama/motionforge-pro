@@ -1045,8 +1045,19 @@ const Engine = {
       c.beginPath(); c.ellipse(x, y, u * (0.035 + (k % 3) * 0.012), u * 0.012, 0, 0, Math.PI * 2); c.fill();
     }
     c.globalAlpha = 1;
-    // Topic prop selection. Props move, rotate, bounce and react to the actor.
-    const prop = isMoney ? "coin" : isMind ? "brain" : isHistory ? "crown" : isTech ? "phone" : isLove ? "heart" : isSport ? "ball" : ["star", "book", "lightning"][Math.floor(R.rand(seed) * 3)];
+    // Choose a prop from this scene's actual meaning, not only from the global topic.
+    const sceneCue = `${S.sc.beat || ""} ${S.sc.headline || ""} ${S.sc.text || ""} ${S.sc.imagePrompt || ""} ${S.sc.keywords || ""}`.toLowerCase();
+    const prop = /tidur|sleep|jam|waktu|deadline|terlambat|pagi|malam/.test(sceneCue) ? "clock"
+      : /emosi|marah|sedih|takut|cemas|mood|perasaan|ekspresi/.test(sceneCue) ? "mask"
+      : /kebiasaan|rutinitas|jadwal|calendar|habit|konsisten|setiap hari/.test(sceneCue) ? "calendar"
+      : /fokus|konsentrasi|target|tujuan|goal|prioritas/.test(sceneCue) ? "target"
+      : /membaca|belajar|pengetahuan|ingatan|memori|lupa|buku/.test(sceneCue) ? "book"
+      : /ide|inspirasi|solusi|pencerahan|menyadari|rahasia/.test(sceneCue) ? "bulb"
+      : /mencari|meneliti|mengamati|bukti|petunjuk|misteri/.test(sceneCue) ? "magnifier"
+      : /pidato|berbicara|komunikasi|percakapan|komentar|diskusi/.test(sceneCue) ? "speech"
+      : /atom|sains|penelitian|eksperimen|molekul/.test(sceneCue) ? "atom"
+      : /surat|dokumen|arsip|naskah|perjanjian/.test(sceneCue) ? "scroll"
+      : isMoney ? "coin" : isMind ? "brain" : isHistory ? "crown" : isTech ? "phone" : isLove ? "heart" : isSport ? "ball" : ["star", "book", "lightning"][Math.floor(R.rand(seed) * 3)];
     const px = w * (S.idx % 2 ? 0.69 : 0.31), py = h * 0.40 + Math.sin(t * 2.1 + seed) * u * 0.025;
     const spin = t * (isMind ? 1.8 : 0.85) + seed;
     const pr = u * (isMind ? 0.105 : 0.085);
@@ -1067,6 +1078,45 @@ const Engine = {
       c.fillStyle = "#f8fafc"; c.beginPath(); c.arc(0,0,pr,0,Math.PI*2); c.fill(); c.strokeStyle = "#243047"; c.lineWidth = u*.006; c.stroke(); c.beginPath(); c.arc(0,0,pr*.55,0,Math.PI*2); c.stroke();
     } else if (prop === "crown") {
       c.fillStyle = "#f5c451"; c.beginPath(); c.moveTo(-pr,-pr*.2); c.lineTo(-pr*.8,-pr); c.lineTo(-pr*.25,-pr*.45); c.lineTo(0,-pr*1.15); c.lineTo(pr*.3,-pr*.45); c.lineTo(pr*.85,-pr); c.lineTo(pr,-pr*.2); c.lineTo(pr*.82,pr*.55); c.lineTo(-pr*.82,pr*.55); c.closePath(); c.fill();
+    } else if (prop === "clock") {
+      c.fillStyle = "#f8fafc"; c.strokeStyle = "#334155"; c.lineWidth = u*.008; c.beginPath(); c.arc(0,0,pr,0,Math.PI*2); c.fill(); c.stroke();
+      c.strokeStyle = "#334155"; c.lineWidth = u*.009; c.lineCap = "round"; c.beginPath(); c.moveTo(0,0); c.lineTo(0,-pr*.58); c.moveTo(0,0); c.lineTo(pr*.48,pr*.2); c.stroke();
+      c.fillStyle = accent; c.beginPath(); c.arc(0,0,u*.008,0,Math.PI*2); c.fill();
+    } else if (prop === "mask") {
+      c.fillStyle = "#f6c7a8"; c.strokeStyle = "#8b5362"; c.lineWidth = u*.007; c.beginPath(); c.ellipse(0,0,pr*.78,pr,0,0,Math.PI*2); c.fill(); c.stroke();
+      c.fillStyle = "#30252a"; c.beginPath(); c.arc(-pr*.28,-pr*.18,u*.008,0,Math.PI*2); c.arc(pr*.28,-pr*.18,u*.008,0,Math.PI*2); c.fill();
+      c.strokeStyle = "#a34e62"; c.lineWidth = u*.009; c.beginPath(); c.arc(0,pr*.15,pr*.28,0.15,Math.PI-.15); c.stroke();
+    } else if (prop === "calendar") {
+      c.fillStyle = "#fff"; c.strokeStyle = "#64748b"; c.lineWidth = u*.008; R.rr(c,-pr*.78,-pr*.78,pr*1.56,pr*1.58,pr*.15); c.fill(); c.stroke();
+      c.fillStyle = accent; c.fillRect(-pr*.78,-pr*.78,pr*1.56,pr*.36);
+      for(let row=0;row<2;row++)for(let col=0;col<3;col++){c.fillStyle=(row===1&&col===1)?accent2:"#94a3b8";c.beginPath();c.arc(-pr*.42+col*pr*.42, -pr*.12+row*pr*.43, pr*.075,0,Math.PI*2);c.fill();}
+    } else if (prop === "target") {
+      c.strokeStyle = "#f8fafc"; c.lineWidth = u*.012; for(let k=0;k<3;k++){c.beginPath();c.arc(0,0,pr*(1-k*.3),0,Math.PI*2);c.stroke();}
+      c.strokeStyle = "#fb7185"; c.lineWidth = u*.012; c.beginPath(); c.moveTo(-pr*.85,pr*.8); c.lineTo(pr*.55,-pr*.55); c.stroke();
+      c.fillStyle = "#fb7185"; c.beginPath(); c.moveTo(pr*.55,-pr*.55); c.lineTo(pr*.22,-pr*.5); c.lineTo(pr*.5,-pr*.22); c.closePath(); c.fill();
+    } else if (prop === "book") {
+      c.fillStyle = "#f8fafc"; c.strokeStyle = "#334155"; c.lineWidth = u*.008;
+      c.beginPath(); c.moveTo(0,-pr*.72); c.quadraticCurveTo(-pr*.55,-pr, -pr,-pr*.65); c.lineTo(-pr,pr*.68); c.quadraticCurveTo(-pr*.45,pr*.42,0,pr*.75); c.quadraticCurveTo(pr*.45,pr*.42,pr,pr*.68); c.lineTo(pr,-pr*.65); c.quadraticCurveTo(pr*.55,-pr,0,-pr*.72); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(0,-pr*.68); c.lineTo(0,pr*.72); c.stroke();
+    } else if (prop === "bulb") {
+      c.fillStyle = "#ffe66d"; c.strokeStyle = "#a16207"; c.lineWidth = u*.008; c.beginPath(); c.arc(0,-pr*.15,pr*.68,0,Math.PI*2); c.fill(); c.stroke();
+      c.fillStyle = "#64748b"; c.fillRect(-pr*.28,pr*.42,pr*.56,pr*.22); c.fillRect(-pr*.2,pr*.68,pr*.4,pr*.1);
+      c.strokeStyle = "#ffe66d"; c.lineWidth = u*.008; for(let k=0;k<8;k++){const a=k*Math.PI/4;c.beginPath();c.moveTo(Math.cos(a)*pr*.9,Math.sin(a)*pr*.9);c.lineTo(Math.cos(a)*pr*1.18,Math.sin(a)*pr*1.18);c.stroke();}
+    } else if (prop === "magnifier") {
+      c.strokeStyle = "#dbeafe"; c.lineWidth = u*.025; c.beginPath(); c.arc(-pr*.12,-pr*.12,pr*.62,0,Math.PI*2); c.stroke();
+      c.strokeStyle = "#f8fafc"; c.lineWidth = u*.06; c.beginPath(); c.moveTo(pr*.32,pr*.32); c.lineTo(pr*.95,pr*.95); c.stroke();
+      c.fillStyle = "rgba(96,165,250,.22)"; c.beginPath(); c.arc(-pr*.12,-pr*.12,pr*.52,0,Math.PI*2); c.fill();
+    } else if (prop === "speech") {
+      c.fillStyle = "#f8fafc"; c.strokeStyle = "#334155"; c.lineWidth = u*.008; R.rr(c,-pr,-pr*.62,pr*2,pr*1.25,pr*.22); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-pr*.35,pr*.55); c.lineTo(-pr*.72,pr*.95); c.lineTo(pr*.05,pr*.55); c.fill(); c.stroke();
+      c.fillStyle = accent; for(let k=0;k<3;k++){c.beginPath();c.arc(-pr*.42+k*pr*.42,0,pr*.08,0,Math.PI*2);c.fill();}
+    } else if (prop === "scroll") {
+      c.fillStyle = "#f4dfb4"; c.strokeStyle = "#8b6b3e"; c.lineWidth = u*.008; R.rr(c,-pr*.7,-pr,pr*1.4,pr*2,pr*.12); c.fill(); c.stroke();
+      c.fillStyle = "#8b6b3e"; c.fillRect(-pr*.7,-pr*.82,pr*1.4,pr*.12); c.fillRect(-pr*.7,pr*.7,pr*1.4,pr*.12);
+      c.strokeStyle = "#b08b56"; c.lineWidth = u*.006; for(let k=0;k<3;k++){c.beginPath();c.moveTo(-pr*.42,-pr*.35+k*pr*.36);c.lineTo(pr*.42,-pr*.35+k*pr*.36);c.stroke();}
+    } else if (prop === "atom") {
+      c.strokeStyle = "#e0f2fe"; c.lineWidth = u*.008; for(let k=0;k<3;k++){c.save();c.rotate(k*Math.PI/3);c.beginPath();c.ellipse(0,0,pr,pr*.38,0,0,Math.PI*2);c.stroke();c.restore();}
+      c.fillStyle = accent2; c.beginPath();c.arc(0,0,pr*.15,0,Math.PI*2);c.fill();
     } else if (prop === "lightning") {
       c.fillStyle = "#ffe66d"; c.beginPath(); c.moveTo(pr*.1,-pr); c.lineTo(-pr*.65,pr*.05); c.lineTo(-pr*.08,pr*.05); c.lineTo(-pr*.35,pr); c.lineTo(pr*.72,-pr*.2); c.lineTo(pr*.12,-pr*.2); c.closePath(); c.fill();
     } else {
