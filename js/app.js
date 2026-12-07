@@ -682,7 +682,7 @@ async function generate() {
     fillInspector();
     refreshFullScript();
     draw();
-    const srcNote = "✓ Storyboard dibuat oleh Gemini AI.";
+    const srcNote = "✓ Storyboard dibuat oleh OpenRouter.";
     state.sourceInfo = srcNote;
     const actionLabel = $("preferVideo").checked ? "Mencari klip video Pexels" : "Membuat gambar baru dengan Cloudflare FLUX";
     genStatus(`${srcNote}<br>⏳ ${actionLabel} untuk ${state.scenes.length} scene…`);
@@ -738,7 +738,7 @@ function renderResearch(result) {
   const discovery = result.discoveryText || result.text || "";
   const verification = result.verificationText || "";
   $("researchOutput").innerHTML =
-    '<strong>Verified Research Engine · ' + esc(result.model || "Gemini") + '</strong>' +
+    '<strong>Verified Research Engine · ' + esc(result.model || "OpenRouter") + '</strong>' +
     '<p class="hint">Mode cepat: satu putaran Google Search grounding. Tautan sumber ditampilkan, tetapi keberadaan tautan bukan bukti otomatis untuk setiap klaim. Periksa manual angka, tanggal, kutipan, dan klaim penting sebelum publikasi.</p>' +
     '<h4>Penelusuran awal</h4><div class="research-section">' + esc(discovery) + '</div>' +
     (verification ? '<h4>Pemeriksaan silang</h4><div class="research-section">' + esc(verification) + '</div>' : '') +
@@ -769,8 +769,8 @@ $("btnStoryboard").addEventListener("click", async () => {
   if (!topic) { $("topic").focus(); return; }
   $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
   state.topic = topic;
-  $("storyboardStatus").textContent = "⏳ Gemini sedang membuat storyboard langsung dari topik…";
-  setStatus("Membuat storyboard dengan Gemini…", "busy");
+  $("storyboardStatus").textContent = "⏳ OpenRouter sedang membuat storyboard langsung dari topik…";
+  setStatus("Membuat storyboard dengan OpenRouter…", "busy");
   try {
     const target = state.autoDur ? 60 : Number(state.manualDur || 60);
     storyboardDraft = await StoryboardDirector.generate(topic, state.theme, target);
