@@ -10,7 +10,9 @@ const ApiKeys = {
   values: { openrouter: "", gemini: "", cloudflareWorker: "", pexels: "", pixabay: "", freesound: "" },
   load() {
     try {
-      const d = JSON.parse(localStorage.getItem(this.KEY) || localStorage.getItem("motionforge_api_keys_v1") || "{}");
+      const legacy = JSON.parse(localStorage.getItem("motionforge_api_keys_v1") || "{}");
+      const current = JSON.parse(localStorage.getItem(this.KEY) || "{}");
+      const d = { ...legacy, ...current };
       this.values.openrouter = String(d.openrouter || "");
       this.values.gemini = String(d.gemini || d.geminiApiKey || "");
       this.values.cloudflareWorker = String(d.cloudflareWorker || "").trim();
