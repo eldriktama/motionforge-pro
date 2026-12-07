@@ -1316,10 +1316,10 @@ refreshFullScript();
 
 /* ---------------- OpenRouter API diagnostics ---------------- */
 $("btnTestOpenRouter").addEventListener("click", async () => {
-  const key = $("keyOpenRouter").value.trim();
+  const key = String($("keyOpenRouter").value || "").trim();
   if (!key) { $("keyStatus").textContent = "Masukkan OpenRouter API key terlebih dahulu."; return; }
   const btn = $("btnTestOpenRouter"); btn.disabled = true;
-  $("keyStatus").textContent = "Menguji OpenRouter · openrouter/free…";
+  $("keyStatus").textContent = "Menguji koneksi OpenRouter · openrouter/free…";
   try {
     const response = await fetchJsonTimeout("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -1332,17 +1332,34 @@ $("btnTestOpenRouter").addEventListener("click", async () => {
       body: JSON.stringify({
         model: "openrouter/free",
         messages: [{ role: "user", content: "Reply with exactly: MOTIONFORGE_OPENROUTER_OK" }],
-        max_tokens: 32,
-        temperature: 0
+        max_tokens: 96,
+        temperature: 0,
+        stream: false
       })
-    }, 45000);
-    const reply = response?.choices?.[0]?.message?.content;
-    if (!reply) throw new Error("Respons model kosong.");
+    }, 60000);
+    const choice = response?.choices?.[0] || null;
+    const message = choice?.message || {};
+    const raw = message.content;
+    const reply = Array.isArray(raw)
+      ? raw.map(part => typeof part === "string" ? part : (part?.text || part?.content || "")).join("")
+      : typeof raw === "string" ? raw
+      : raw && typeof raw === "object" ? (raw.text || raw.content || "")
+      : "";
+    const usableReply = String(reply || message.refusal || "").trim();
+    if (!usableReply) {
+      const finish = choice?.finish_reason || choice?.native_finish_reason || "unknown";
+      const fields = Object.keys(message).join(", ") || "tidak ada";
+      const apiError = response?.error?.message || message?.error?.message || "";
+      throw new Error(apiError || `HTTP berhasil, tetapi teks balasan kosong. Model: ${response?.model || "tidak diketahui"}; finish_reason: ${finish}; field message: ${fields}. Coba ulangi atau pilih model teks lain.`);
+    }
     ApiKeys.values.openrouter = key;
     ApiKeys.save();
-    $("keyStatus").textContent = `✓ OpenRouter aktif · model terpilih: ${response.model || "openrouter/free"}. Key tersimpan di perangkat ini.`;
+    $("keyStatus").textContent = `✓ OpenRouter terhubung · model: ${response.model || "openrouter/free"} · respons: “${usableReply.slice(0, 100)}” · key tersimpan di perangkat ini.`;
   } catch (err) {
-    $("keyStatus").textContent = `✗ OpenRouter gagal: ${err.message}. Periksa key, saldo/kredit, dan batas model gratis.`;
+    const status = err?.status ? ` (HTTP ${err.status})` : "";
+    const detail = String(err?.message || "Kesalahan tidak diketahui").slice(0, 500);
+    $("keyStatus").textContent = `✗ OpenRouter gagal${status}: ${detail}`;
+    console.error("OpenRouter connection test failed:", err);
   } finally { btn.disabled = false; }
 });
 
