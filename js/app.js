@@ -769,8 +769,8 @@ $("btnStoryboard").addEventListener("click", async () => {
   if (!topic) { $("topic").focus(); return; }
   $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
   state.topic = topic;
-  $("storyboardStatus").textContent = "⏳ OpenRouter sedang membuat storyboard langsung dari topik…";
-  setStatus("Membuat storyboard dengan OpenRouter…", "busy");
+  $("storyboardStatus").textContent = "⏳ AI utama OpenRouter · Gemini otomatis menjadi cadangan…";
+  setStatus("Membuat storyboard dengan AI utama/cadangan…", "busy");
   try {
     const target = state.autoDur ? 60 : Number(state.manualDur || 60);
     storyboardDraft = await StoryboardDirector.generate(topic, state.theme, target);
@@ -784,7 +784,7 @@ $("btnStoryboard").addEventListener("click", async () => {
     state.selected=0; syncTimeline(); state.time=0; renderTimeline(); fillInspector(); refreshFullScript(); draw();
     $("approvedScript").value = state.scenes.map(sc=>sc.text).join("\n\n");
     $("btnApplyScript").disabled=false; $("scriptStatus").textContent="Storyboard siap. Edit atau upload script final, lalu tekan Terapkan script.";
-    $("storyboardStatus").textContent=`✓ ${state.scenes.length} scene dibuat oleh ${storyboardDraft.model} langsung berdasarkan topik. Periksa klaim terbaru sebelum publikasi.`;
+    $("storyboardStatus").textContent=`✓ ${state.scenes.length} scene dibuat oleh ${storyboardDraft.providerLabel || storyboardDraft.model} langsung berdasarkan topik.${storyboardDraft.fallbackUsed ? " OpenRouter gagal, Gemini mengambil alih otomatis." : ""} Periksa klaim terbaru sebelum publikasi.`;
     recommendMusic(topic, topic); setStatus("Storyboard siap · menunggu persetujuan script");
   } catch(err) { $("storyboardStatus").textContent=`✗ ${err.message}`; setStatus("Storyboard gagal", "error"); }
   finally { $("btnStoryboard").disabled=false; $("btnGenerate").disabled=false; }
@@ -1216,15 +1216,17 @@ $("btnLogoRemove").addEventListener("click", () => { setLogo(""); saveSoon(); })
 /* ---------------- API ---------------- */
 function fillKeys() {
   $("keyOpenRouter").value = ApiKeys.values.openrouter || "";
+  $("keyGemini").value = ApiKeys.values.gemini || "";
   $("keyCloudflareWorker").value = ApiKeys.values.cloudflareWorker || "";
   $("keyPexels").value = ApiKeys.values.pexels;
   $("keyPixabay").value = ApiKeys.values.pixabay;
   $("keyFreesound").value = ApiKeys.values.freesound;
   const on = Object.entries(ApiKeys.values).filter(([, v]) => v).map(([k]) => k);
-  $("keyStatus").textContent = `OpenRouter ${ApiKeys.values.openrouter ? "tersimpan" : "belum diisi"} untuk AI teks · Cloudflare Worker ${ApiKeys.values.cloudflareWorker ? "URL tersimpan" : "belum dikonfigurasi"} untuk gambar. ${on.length ? `Konfigurasi tersimpan: ${on.join(", ")}.` : ""}`;
+  $("keyStatus").textContent = `AI utama OpenRouter: ${ApiKeys.values.openrouter ? "tersimpan" : "belum diisi"} · Gemini cadangan: ${ApiKeys.values.gemini ? "tersimpan" : "belum diisi"} · FLUX Worker: ${ApiKeys.values.cloudflareWorker ? "URL tersimpan" : "belum dikonfigurasi"}. ${on.length ? `Konfigurasi tersimpan: ${on.join(", ")}.` : ""}`;
 }
 $("btnSaveKeys").addEventListener("click", () => {
   ApiKeys.values.openrouter = $("keyOpenRouter").value.trim();
+  ApiKeys.values.gemini = $("keyGemini").value.trim();
   ApiKeys.values.cloudflareWorker = $("keyCloudflareWorker").value.trim();
   ApiKeys.values.pexels = $("keyPexels").value.trim();
   ApiKeys.values.pixabay = $("keyPixabay").value.trim();
@@ -1287,23 +1289,23 @@ async function generateSocialCaptions() {
   if (!state.scenes.length) { $("captionStatus").textContent = "Buat video terlebih dahulu agar caption sesuai dengan narasi."; return; }
   const btn = $("btnGenerateCaptions");
   btn.disabled = true;
-  $("captionStatus").textContent = ApiKeys.values.openrouter ? "OpenRouter sedang menyusun caption untuk 3 platform…" : "Menyusun caption lokal dari topik dan narasi…";
+  $("captionStatus").textContent = ApiKeys.values.openrouter ? "AI utama/cadangan sedang menyusun caption untuk 3 platform…" : "Menyusun caption lokal dari topik dan narasi…";
   const fallback = captionFallbacks();
   try {
-    if (!ApiKeys.values.openrouter) throw new Error("OpenRouter API key belum diisi");
+    if (!ApiKeys.values.openrouter && !ApiKeys.values.gemini) throw new Error("Isi API key OpenRouter atau Gemini terlebih dahulu.");
     const prompt = `Buat caption publikasi Bahasa Indonesia berdasarkan topik dan naskah video. Jangan clickbait palsu atau menambah fakta baru. YouTube Shorts: hook, ringkasan, CTA, 3–5 hashtag termasuk #Shorts. Instagram Reels: hangat, ajakan simpan/bagikan, 5–8 hashtag. TikTok: singkat, conversational, pertanyaan pemancing komentar, 3–6 hashtag. Balas JSON dengan key youtube, instagram, tiktok, masing-masing string.\nTOPIK: ${state.topic}\nNASKAH:\n${activeScriptText().slice(0,9000)}`;
-    const response = await OpenRouterAPI.chat(prompt, { json: true, temperature: 0.75, maxTokens: 2200, timeoutMs: 45000 });
-    const result = OpenRouterAPI.parseJSON(response.text);
+    const response = await AITextRouter.chat(prompt, { json: true, temperature: 0.75, maxTokens: 2200, timeoutMs: 45000 });
+    const result = AITextRouter.parseJSON(response.text);
     if (!result?.youtube || !result?.instagram || !result?.tiktok) throw new Error("Format caption dari OpenRouter tidak lengkap.");
     $("captionYoutube").value = result.youtube;
     $("captionInstagram").value = result.instagram;
     $("captionTiktok").value = result.tiktok;
-    $("captionStatus").textContent = `✓ Caption dibuat melalui OpenRouter · ${response.model}.`;
+    $("captionStatus").textContent = `✓ Caption dibuat melalui ${response.providerLabel || response.model}.${response.fallbackUsed ? " Gemini mengambil alih setelah OpenRouter gagal." : ""}`;
   } catch (err) {
     $("captionYoutube").value = fallback.youtube;
     $("captionInstagram").value = fallback.instagram;
     $("captionTiktok").value = fallback.tiktok;
-    $("captionStatus").textContent = `OpenRouter tidak tersedia; caption lokal digunakan. ${err.message}`;
+    $("captionStatus").textContent = `AI tidak tersedia; caption lokal digunakan. ${err.message}`;
   } finally { btn.disabled = false; }
 }
 $("btnGenerateCaptions").addEventListener("click", generateSocialCaptions);
