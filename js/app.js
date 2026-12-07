@@ -727,7 +727,6 @@ async function generate() {
   }
 }
 // 4.0 staged production pipeline: research -> storyboard -> script approval -> audio/assets -> visual preview.
-let researchDossier = null;
 let storyboardDraft = null;
 
 function renderResearch(result) {
@@ -765,24 +764,16 @@ function recommendMusic(topic, researchText) {
   $("musicLinks").hidden = false;
 }
 
-$("btnResearch").addEventListener("click", async () => {
-  const topic = $("topic").value.trim(); if (!topic) { $("topic").focus(); return; }
-  $("btnResearch").disabled = true; $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
-  $("researchStatus").textContent = "⏳ Menyiapkan riset web berbasis sumber…"; setStatus("Verified Research berjalan…", "busy");
-  try {
-    researchDossier = await VerifiedResearchEngine.run(topic, message => { $("researchStatus").textContent = message; }); state.topic = topic;
-    renderResearch(researchDossier); $("researchStatus").textContent = `✓ Riset selesai. ${researchDossier.sources.length} tautan sumber ditemukan. Tinjau dukungan setiap klaim sebelum lanjut.`;
-    $("btnStoryboard").disabled = false; recommendMusic(topic, researchDossier.text); setStatus("Riset selesai · siap membuat storyboard");
-  } catch(err) { $("researchStatus").textContent = `✗ ${err.message}`; setStatus("Verified Research gagal", "error"); }
-  finally { $("btnResearch").disabled = false; }
-});
-
 $("btnStoryboard").addEventListener("click", async () => {
-  if (!researchDossier) return;
-  $("btnStoryboard").disabled = true; $("storyboardStatus").textContent = "⏳ Sutradara AI sedang menyusun urutan adegan…"; setStatus("Menyusun storyboard…", "busy");
+  const topic = $("topic").value.trim();
+  if (!topic) { $("topic").focus(); return; }
+  $("btnStoryboard").disabled = true; $("btnGenerate").disabled = true;
+  state.topic = topic;
+  $("storyboardStatus").textContent = "⏳ Gemini sedang membuat storyboard langsung dari topik…";
+  setStatus("Membuat storyboard dengan Gemini…", "busy");
   try {
     const target = state.autoDur ? 60 : Number(state.manualDur || 60);
-    storyboardDraft = await StoryboardDirector.generate(state.topic, researchDossier.text, state.theme, target);
+    storyboardDraft = await StoryboardDirector.generate(topic, state.theme, target);
     const rows = storyboardDraft.scenes.map((sc,i)=>`${String(i+1).padStart(2,"0")} · ${sc.beat || "Scene"}\nNarasi: ${sc.narration || ""}\nVisual: ${sc.visual || ""}\nAksi karakter: ${sc.character_action || ""}\nLingkungan: ${sc.environment || ""}\nKamera: ${sc.camera || ""}\nFX: ${sc.fx || ""} · SFX: ${sc.sfx || ""}`).join("\n\n");
     $("storyboardOutput").textContent = rows; $("storyboardOutput").hidden = false;
     state.scenes = storyboardDraft.scenes.map((sc,i)=>blankScene({
@@ -791,11 +782,12 @@ $("btnStoryboard").addEventListener("click", async () => {
       animation:[sc.character_action,sc.environment,sc.visual,sc.fx].filter(Boolean).join("; "), beat:sc.beat||"", sfxCue:sc.sfx||""
     }));
     state.selected=0; syncTimeline(); state.time=0; renderTimeline(); fillInspector(); refreshFullScript(); draw();
-    $("approvedScript").value = state.scenes.map(sc=>sc.text).join("\n\n"); $("btnApplyScript").disabled=false; $("scriptStatus").textContent="Storyboard siap. Edit atau upload script final, lalu tekan Terapkan script.";
-    $("storyboardStatus").textContent=`✓ ${state.scenes.length} scene dibuat oleh ${storyboardDraft.model}. Tema dan skill masih bisa diganti sebelum preview.`;
-    recommendMusic(state.topic,researchDossier.text); setStatus("Storyboard siap · menunggu persetujuan script");
+    $("approvedScript").value = state.scenes.map(sc=>sc.text).join("\n\n");
+    $("btnApplyScript").disabled=false; $("scriptStatus").textContent="Storyboard siap. Edit atau upload script final, lalu tekan Terapkan script.";
+    $("storyboardStatus").textContent=`✓ ${state.scenes.length} scene dibuat oleh ${storyboardDraft.model} langsung berdasarkan topik. Periksa klaim terbaru sebelum publikasi.`;
+    recommendMusic(topic, topic); setStatus("Storyboard siap · menunggu persetujuan script");
   } catch(err) { $("storyboardStatus").textContent=`✗ ${err.message}`; setStatus("Storyboard gagal", "error"); }
-  finally { $("btnStoryboard").disabled=false; }
+  finally { $("btnStoryboard").disabled=false; $("btnGenerate").disabled=false; }
 });
 
 $("scriptUpload").addEventListener("change", async e => {
