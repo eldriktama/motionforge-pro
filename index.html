@@ -42,15 +42,11 @@
 
       <section class="pane active" data-pane="create">
         <div class="pipeline-card">
-          <h3>01 · TOPIC & VERIFIED RESEARCH</h3>
+          <h3>01 · TOPIC TO STORYBOARD</h3>
           <label for="topic">Topik pembahasan</label>
-          <textarea id="topic" rows="2" placeholder="Masukkan topik yang ingin dibahas secara mendalam"></textarea>
-          <button class="btn secondary small" id="btnResearch" type="button">🔎 Riset web terverifikasi (mode cepat)</button>
-          <p class="hint" id="researchStatus">Riset menggunakan satu putaran Google Search grounding untuk mempercepat proses. Sumber ditampilkan; klaim penting tetap perlu diperiksa sebelum publikasi.</p>
-          <div id="researchOutput" class="pipeline-output" hidden></div>
-          <h3>02 · STORYBOARD</h3>
-          <button class="btn secondary small" id="btnStoryboard" type="button" disabled>🎬 Buat storyboard dari hasil riset</button>
-          <p class="hint" id="storyboardStatus">Storyboard baru aktif setelah riset berhasil.</p>
+          <textarea id="topic" rows="2" placeholder="Masukkan topik yang ingin dijadikan video"></textarea>
+          <button class="btn secondary small" id="btnStoryboard" type="button">🎬 Buat storyboard langsung dengan Gemini</button>
+          <p class="hint" id="storyboardStatus">Gemini membuat hook, alur cerita, narasi, visual, aksi karakter, kamera, SFX, dan CTA langsung dari topik. Tanpa riset web.</p>
           <div id="storyboardOutput" class="pipeline-output" hidden></div>
           <h3>03 · SCRIPT STUDIO</h3>
           <label for="approvedScript">Edit atau tempel naskah final</label>
